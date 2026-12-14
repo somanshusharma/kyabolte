@@ -29,8 +29,9 @@ export function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<FeedPage />} />
       <Route path="/feed" element={<FeedPage />} />
+      <Route path="/about" element={<HomePage />} />
       <Route path="/p/:slug" element={<FeedPage />} />
       <Route path="/explore" element={<ExplorePage />} />
       <Route path="/profile" element={<ProfilePage />} />

@@ -76,10 +76,10 @@ export function HomePage() {
           </h1>
           <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-300">{brand.hero}</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link to="/feed" className="flex items-center gap-2 rounded-2xl bg-brand-500 px-6 py-3.5 text-[15px] font-semibold hover:bg-brand-600">
+            <Link to="/" className="flex items-center gap-2 rounded-2xl bg-brand-500 px-6 py-3.5 text-[15px] font-semibold hover:bg-brand-600">
               Explore Questions <ArrowRight size={18} />
             </Link>
-            <Link to="/feed?sort=trending" className="flex items-center gap-2 rounded-2xl border border-ink-600 px-6 py-3.5 text-[15px] font-semibold hover:bg-ink-700">
+            <Link to="/?sort=trending" className="flex items-center gap-2 rounded-2xl border border-ink-600 px-6 py-3.5 text-[15px] font-semibold hover:bg-ink-700">
               <Flame size={18} className="text-brand-300" /> See What's Trending
             </Link>
           </div>
@@ -91,7 +91,7 @@ export function HomePage() {
           </p>
           <div className="relative min-h-[320px] overflow-hidden rounded-3xl border border-ink-600 bg-ink-800 p-5 sm:p-7">
             {hero ? (
-              <PollCard poll={hero} onVote={vote} onShare={setSharing} onNext={() => navigate('/feed')} />
+              <PollCard poll={hero} onVote={vote} onShare={setSharing} onNext={() => navigate('/')} />
             ) : failed ? (
               <div className="grid min-h-[270px] place-items-center text-center">
                 <div>
@@ -162,7 +162,7 @@ export function HomePage() {
                 return (
                   <li key={c.slug}>
                     <a
-                      href={`/feed?category=${encodeURIComponent(c.slug)}`}
+                      href={`/?category=${encodeURIComponent(c.slug)}`}
                       className="flex items-center gap-3 rounded-2xl border border-ink-600 bg-white px-4 py-4 font-semibold transition-colors hover:border-brand-400"
                     >
                       <Icon size={22} style={{ color }} className="shrink-0" />

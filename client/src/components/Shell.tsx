@@ -1,4 +1,4 @@
-import { Compass, Home, LayoutDashboard, User as UserIcon } from 'lucide-react';
+import { Compass, Home, Info, LayoutDashboard, User as UserIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { brand } from '../brand';
@@ -24,13 +24,14 @@ export function BrandMark({ size = 'md', tone = 'dark', tagline = false }: { siz
 }
 
 const nav = [
-  { to: '/feed', label: 'Questions', icon: Home },
+  { to: '/', label: 'Questions', icon: Home },
   { to: '/explore', label: 'Explore', icon: Compass },
   { to: '/profile', label: 'Profile', icon: UserIcon },
+  { to: '/about', label: 'About', icon: Info },
 ];
 
 /** Feed stays "active" on shared poll URLs too. */
-const feedActive = (path: string) => path.startsWith('/feed') || path.startsWith('/p/');
+const feedActive = (path: string) => path === '/' || path.startsWith('/feed') || path.startsWith('/p/');
 
 /**
  * Frame for the user-facing pages: a slim sidebar on desktop, a three-item
@@ -49,10 +50,11 @@ export function Shell({ children, aside, immersive = false }: { children: ReactN
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
+              end={to === '/'}
               to={to}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition-colors ${
-                  isActive || (to === '/feed' && feedActive(path)) ? 'bg-ink-700 text-cocoa' : 'text-ink-300 hover:bg-ink-700/60 hover:text-cocoa'
+                  isActive || (to === '/' && feedActive(path)) ? 'bg-ink-700 text-cocoa' : 'text-ink-300 hover:bg-ink-700/60 hover:text-cocoa'
                 }`
               }
             >
@@ -81,10 +83,11 @@ export function Shell({ children, aside, immersive = false }: { children: ReactN
         {nav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
+            end={to === '/'}
             to={to}
             className={({ isActive }) =>
               `flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-                isActive || (to === '/feed' && feedActive(path))
+                isActive || (to === '/' && feedActive(path))
                   ? immersive ? 'text-[#fff]' : 'text-cocoa'
                   : immersive ? 'text-[#fff]/65' : 'text-ink-300'
               }`

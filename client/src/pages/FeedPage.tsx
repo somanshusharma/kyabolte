@@ -198,7 +198,7 @@ export function FeedPage() {
 
   const pick = (next: Filter) => {
     setFilter(next);
-    window.history.replaceState(window.history.state, '', '/feed');
+    window.history.replaceState(window.history.state, '', '/');
   };
   const chip = (on: boolean) =>
     `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${

@@ -144,7 +144,7 @@ export function ProfilePage() {
           {history && history.length === 0 && (
             <p className="mt-3 text-sm text-ink-300">
               You haven't voted yet.{' '}
-              <Link to="/feed" className="font-medium text-brand-300 hover:text-cocoa">
+              <Link to="/" className="font-medium text-brand-300 hover:text-cocoa">
                 Find a question
               </Link>
             </p>
