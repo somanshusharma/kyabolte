@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Sora", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /* Tangerine and teal on cream. "ink" is the page and surface scale,
+     "cocoa" is the text colour, "brand" is the tangerine. */
+  --color-ink-950: #ffe9d6;
+  --color-ink-900: #fff7ee;
+  --color-ink-800: #ffffff;
+  --color-ink-700: #ffe8d6;
+  --color-ink-600: #f0d9c6;
+  --color-ink-300: #6b5346;
+  --color-cocoa: #1f1410;
+
+  --color-brand-300: #c2410c;
+  --color-brand-400: #c2410c;
+  --color-brand-500: #ff5a1f;
+  --color-brand-600: #f04a10;
+  --color-brand-700: #c2410c;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink-900);
+  color: var(--color-cocoa);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+
+/* Public page background: the cream page colour, plus the admin's photo when one is set. */
+.site-bg {
+  background-color: var(--color-ink-900);
+  background-image: var(--site-bg-image, none);
+  background-size: cover;
+  background-position: center;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-rise {
+  animation: rise 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

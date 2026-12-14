@@ -1,0 +1,178 @@
+import type { Category, FeedSort, Highlights, Poll, PollBrief, ShareSource } from '../types';
+import { buildResults } from './results';
+import { supabase } from './supabase';
+import { AppError, arrivedViaShare } from './util';
+
+/** The shape returned by the database's poll_json(). */
+interface RawPoll {
+  id: string;
+  slug: string;
+  question: string;
+  category: { slug: string; name: string } | null;
+  image_url: string | null;
+  is_featured: boolean;
+  is_sponsored: boolean;
+  sponsor_name: string | null;
+  closes_at: string | null;
+  total_votes: number;
+  closed: boolean;
+  options: { id: string; text: string }[];
+  my_option_id: string | null;
+  counts: Record<string, number> | null;
+}
+
+export interface SiteSettings {
+  minVotes: number;
+  backgroundImageUrl: string | null;
+  backgroundOpacity: number;
+}
+const DEFAULT_SETTINGS: SiteSettings = { minVotes: 20, backgroundImageUrl: null, backgroundOpacity: 25 };
+
+let settingsPromise: Promise<SiteSettings> | null = null;
+/** Public site settings, read once per visit. Falls back to defaults if they cannot be loaded. */
+export function fetchSiteSettings(): Promise<SiteSettings> {
+  settingsPromise ??= Promise.resolve(supabase.from('app_settings').select('*').maybeSingle()).then(
+    ({ data }) =>
+      data
+        ? {
+            minVotes: data.min_votes_for_summary ?? 20,
+            backgroundImageUrl: data.background_image_url ?? null,
+            backgroundOpacity: data.background_opacity ?? 25,
+          }
+        : DEFAULT_SETTINGS,
+    () => DEFAULT_SETTINGS,
+  );
+  return settingsPromise;
+}
+
+/** Votes needed before the summary stops saying "still developing". */
+const minVotes = () => fetchSiteSettings().then((s) => s.minVotes);
+
+/**
+ * Puts the admin's background photo behind the public pages. The photo sits
+ * under a wash of the page colour, so text keeps its contrast whatever the image.
+ */
+export function applySiteBackground(url: string | null, opacity: number) {
+  const root = document.documentElement;
+  if (!url || !/^https?:\/\//.test(url)) {
+    root.style.removeProperty('--site-bg-image');
+    root.classList.remove('has-site-bg');
+    return;
+  }
+  const wash = 1 - Math.min(60, Math.max(5, opacity)) / 100;
+  const safe = url.replace(/["\\\n\r]/g, '');
+  root.classList.add('has-site-bg');
+  root.style.setProperty('--site-bg-image', `linear-gradient(rgba(255,247,238,${wash}), rgba(255,247,238,${wash})), url("${safe}")`);
+}
+
+function toPoll(raw: RawPoll, min: number): Poll {
+  const options = raw.options.map((o) => ({ id: o.id, label: o.text }));
+  return {
+    id: raw.id,
+    slug: raw.slug,
+    question: raw.question,
+    category: raw.category?.slug ?? '',
+    categoryName: raw.category?.name ?? '',
+    options,
+    closed: raw.closed,
+    closesAt: raw.closes_at,
+    featured: raw.is_featured,
+    sponsored: raw.is_sponsored,
+    sponsorName: raw.sponsor_name,
+    imageUrl: raw.image_url,
+    totalVotes: raw.total_votes,
+    myVote: raw.my_option_id,
+    results: raw.counts ? buildResults(options, raw.counts, raw.my_option_id, min) : null,
+  };
+}
+
+export const PAGE_SIZE = 8;
+
+export async function fetchFeed(opts: { category?: string; sort?: FeedSort; search?: string; page?: number; exclude?: string | null }) {
+  const page = opts.page ?? 1;
+  const [{ data, error }, min] = await Promise.all([
+    supabase.rpc('get_feed', {
+      p_category: opts.category ?? null,
+      p_sort: opts.sort ?? 'latest',
+      p_search: opts.search ?? null,
+      p_limit: PAGE_SIZE,
+      p_offset: (page - 1) * PAGE_SIZE,
+      p_exclude: opts.exclude ?? null,
+    }),
+    minVotes(),
+  ]);
+  if (error) throw error;
+  const result = data as { total: number; polls: RawPoll[] };
+  return {
+    polls: result.polls.map((p) => toPoll(p, min)),
+    total: result.total,
+    hasMore: page * PAGE_SIZE < result.total,
+  };
+}
+
+export async function fetchPoll(slug: string): Promise<Poll | null> {
+  const [{ data, error }, min] = await Promise.all([supabase.rpc('get_poll', { p_slug: slug }), minVotes()]);
+  if (error) throw error;
+  return data ? toPoll(data as RawPoll, min) : null;
+}
+
+/**
+ * Guests vote through a Supabase anonymous session: a real, server-issued
+ * identity, so the one-vote-per-person rule is enforced by the database rather
+ * than by a flag in the browser.
+ */
+async function ensureSession() {
+  const { data } = await supabase.auth.getSession();
+  if (data.session) return;
+  const { error } = await supabase.auth.signInAnonymously();
+  if (error) {
+    console.warn('Anonymous sign-in failed. Enable "Anonymous sign-ins" in Supabase > Authentication > Sign In / Providers.', error);
+    throw new AppError(
+      import.meta.env.DEV
+        ? 'Guest voting is off: enable Anonymous sign-ins in your Supabase Authentication settings.'
+        : "Voting isn't available right now. Please try again in a moment.",
+    );
+  }
+}
+
+export async function castVote(pollId: string, optionId: string): Promise<Poll> {
+  await ensureSession();
+  const [{ data, error }, min] = await Promise.all([
+    supabase.rpc('cast_vote', { p_poll_id: pollId, p_option_id: optionId, p_via_share: arrivedViaShare() }),
+    minVotes(),
+  ]);
+  if (error) throw error;
+  return toPoll(data as RawPoll, min);
+}
+
+export async function fetchCategories(): Promise<Category[]> {
+  const { data, error } = await supabase.from('categories').select('slug, name').eq('is_active', true).order('display_order').order('name');
+  if (error) throw error;
+  return data as Category[];
+}
+
+export async function fetchHighlights(): Promise<Highlights> {
+  const { data, error } = await supabase.rpc('get_highlights');
+  if (error) throw error;
+  type Raw = { slug: string; question: string; total_votes: number };
+  const brief = (b: Raw): PollBrief => ({ slug: b.slug, question: b.question, totalVotes: b.total_votes });
+  const raw = data as { trending: Raw[]; popular: Raw[]; most_divided: Raw | null };
+  return { trending: raw.trending.map(brief), popular: raw.popular.map(brief), mostDivided: raw.most_divided ? brief(raw.most_divided) : null };
+}
+
+/** Votes of the current session: an account's, or this device's guest session. */
+export async function fetchHistory(): Promise<{ votedAt: string; poll: Poll }[]> {
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) return [];
+  const [{ data, error }, min] = await Promise.all([supabase.rpc('get_my_votes'), minVotes()]);
+  if (error) throw error;
+  return (data as { voted_at: string; poll: RawPoll }[]).map((h) => ({ votedAt: h.voted_at, poll: toPoll(h.poll, min) }));
+}
+
+// Analytics must never break the product, so failures are ignored.
+export function trackView(pollId: string) {
+  supabase.rpc('track_view', { p_poll_id: pollId }).then(() => {}, () => {});
+}
+export function trackShare(pollId: string, source: ShareSource) {
+  supabase.rpc('track_share', { p_poll_id: pollId, p_source: source }).then(() => {}, () => {});
+}

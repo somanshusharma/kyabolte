@@ -1,0 +1,519 @@
+import { Check, CheckCircle2, Clock, Copy, ExternalLink, ImagePlus, Plus, Send, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { getPoll, listCategories, resetVotes, savePoll, uploadPollImage } from '../lib/admin';
+import { copyText } from '../lib/share';
+import { formatCount, formatDateTime, friendlyError, fromLocalInput, toLocalInput } from '../lib/util';
+import type { AdminCategory, AdminPoll, PollStatus } from '../types';
+import { ErrorNote, Loading, Toggle, ghost, input, label, pollLink, primary, small, whatsappLink } from './ui';
+
+interface Saved {
+  slug: string;
+  status: PollStatus;
+  question: string;
+  scheduledAt: string | null;
+}
+
+function SuccessScreen({ saved, onAnother }: { saved: Saved; onAnother: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const link = pollLink(saved.slug);
+  const live = saved.status === 'published';
+  const title =
+    saved.status === 'published' ? 'Published!' : saved.status === 'scheduled' ? 'Scheduled' : saved.status === 'draft' ? 'Saved as draft' : 'Saved';
+  const detail =
+    saved.status === 'published'
+      ? 'Your poll is live in the public feed now.'
+      : saved.status === 'scheduled' && saved.scheduledAt
+        ? `It will publish by itself on ${formatDateTime(saved.scheduledAt)}. You do not need to keep this page open.`
+        : saved.status === 'draft'
+          ? 'Only admins can see it. Publish it from Manage Polls when it is ready.'
+          : 'This poll is archived and hidden from the public.';
+
+  return (
+    <div className="mx-auto max-w-md py-6 text-center">
+      <CheckCircle2 size={56} className="mx-auto text-emerald-600" />
+      <h1 className="mt-3 text-2xl font-bold text-slate-900">{title}</h1>
+      <p className="mt-1 text-base text-slate-600">{detail}</p>
+      <p className="mt-4 rounded-xl bg-white px-4 py-3 text-left text-base font-semibold text-slate-900 ring-1 ring-slate-200">{saved.question}</p>
+
+      {live ? (
+        <div className="mt-4 flex flex-col gap-3">
+          <p className="break-all rounded-xl bg-slate-100 px-4 py-3 text-left font-mono text-sm text-slate-700">{link}</p>
+          <button
+            type="button"
+            className={primary}
+            onClick={async () => {
+              if (await copyText(link)) {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              }
+            }}
+          >
+            {copied ? <Check size={20} /> : <Copy size={20} />} {copied ? 'Link copied' : 'Copy link'}
+          </button>
+          <a href={whatsappLink(saved.question, saved.slug)} target="_blank" rel="noopener noreferrer" className={`${ghost} border-emerald-600 text-emerald-700`}>
+            <Send size={20} /> Share on WhatsApp
+          </a>
+          <a href={`/p/${saved.slug}`} target="_blank" rel="noopener noreferrer" className={ghost}>
+            <ExternalLink size={20} /> View poll
+          </a>
+        </div>
+      ) : (
+        <p className="mt-4 text-sm text-slate-500">The shareable link starts working once the poll is published.</p>
+      )}
+
+      <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-6">
+        <button type="button" onClick={onAnother} className={live ? ghost : primary}>
+          <Plus size={20} /> Create another poll
+        </button>
+        <Link to="/admin/polls" className="min-h-11 py-2 text-base font-semibold text-slate-600">Go to Manage Polls</Link>
+      </div>
+    </div>
+  );
+}
+
+type Option = { id?: string; text: string };
+const blankOptions = (): Option[] => [{ text: '' }, { text: '' }];
+
+export function PollFormPage() {
+  const { id: editId } = useParams();
+  const [search] = useSearchParams();
+  const duplicateFrom = search.get('from');
+  const navigate = useNavigate();
+
+  const [categories, setCategories] = useState<AdminCategory[] | null>(null);
+  const [existing, setExisting] = useState<AdminPoll | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [loaded, setLoaded] = useState(false);
+
+  const [question, setQuestion] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [options, setOptions] = useState<Option[]>(blankOptions);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const [status, setStatus] = useState<PollStatus>('draft');
+  const [scheduleAt, setScheduleAt] = useState('');
+  const [closesAt, setClosesAt] = useState('');
+  const [featured, setFeatured] = useState(false);
+  const [sponsored, setSponsored] = useState(false);
+  const [sponsorName, setSponsorName] = useState('');
+  const [showMore, setShowMore] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saveError, setSaveError] = useState('');
+  const [busy, setBusy] = useState<PollStatus | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const scheduleBox = useRef<HTMLDivElement>(null);
+
+  // Bring the date picker into view when Schedule is tapped.
+  useEffect(() => {
+    if (showSchedule) scheduleBox.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [showSchedule]);
+
+  const locked = !!editId && !!existing && existing.totalVotes > 0;
+
+  /** Drops a field's validation message as soon as that field is edited. */
+  const clearError = (...keys: string[]) =>
+    setErrors((prev) => (keys.some((k) => k in prev) ? Object.fromEntries(Object.entries(prev).filter(([k]) => !keys.includes(k))) : prev));
+
+  function fill(poll: AdminPoll, asCopy: boolean) {
+    setQuestion(poll.question);
+    setCategoryId(poll.categoryId);
+    setOptions(poll.options.map((o) => (asCopy ? { text: o.text } : { id: o.id, text: o.text })));
+    setImageUrl(poll.imageUrl);
+    setPreview(poll.imageUrl);
+    setFeatured(poll.featured);
+    setSponsored(poll.sponsored);
+    setSponsorName(poll.sponsorName);
+    setClosesAt(asCopy ? '' : toLocalInput(poll.closesAt));
+    setStatus(asCopy ? 'draft' : poll.status);
+    setScheduleAt(asCopy ? '' : toLocalInput(poll.scheduledAt));
+    setShowMore(poll.featured || poll.sponsored || (!asCopy && !!poll.closesAt));
+  }
+
+  function reset() {
+    setQuestion('');
+    setOptions(blankOptions());
+    setImageUrl(null);
+    setPreview(null);
+    setScheduleAt('');
+    setClosesAt('');
+    setFeatured(false);
+    setSponsored(false);
+    setSponsorName('');
+    setShowMore(false);
+    setShowSchedule(false);
+    setErrors({});
+    setSaveError('');
+    setSaved(null);
+  }
+
+  useEffect(() => {
+    let alive = true;
+    setLoaded(false);
+    setLoadError('');
+    const sourceId = editId ?? duplicateFrom;
+    Promise.all([listCategories(), sourceId ? getPoll(sourceId) : Promise.resolve(null)])
+      .then(([cats, poll]) => {
+        if (!alive) return;
+        setCategories(cats.filter((c) => c.isActive || c.id === poll?.categoryId));
+        if (sourceId && !poll) {
+          setLoadError('This poll no longer exists.');
+          return;
+        }
+        if (poll) {
+          setExisting(editId ? poll : null);
+          fill(poll, !editId);
+        } else {
+          setExisting(null);
+          reset();
+        }
+        setLoaded(true);
+      })
+      .catch((err) => alive && setLoadError(friendlyError(err)));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, duplicateFrom]);
+
+  async function pickImage(file: File | undefined) {
+    if (!file) return;
+    setImageError('');
+    setUploading(true);
+    const local = URL.createObjectURL(file);
+    setPreview(local);
+    try {
+      setImageUrl(await uploadPollImage(file));
+    } catch (err) {
+      setImageError(friendlyError(err));
+      setPreview(imageUrl);
+    } finally {
+      setUploading(false);
+      clearError('image');
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  }
+
+  function validate(target: PollStatus): boolean {
+    const e: Record<string, string> = {};
+    const q = question.trim();
+    const texts = options.map((o) => o.text.trim());
+    if (q.length < 5) e.question = 'Write your question (at least 5 characters).';
+    if (!categoryId) e.category = 'Choose a category.';
+    if (texts.some((t) => !t)) e.options = 'Fill in every answer option, or remove the empty one.';
+    else if (new Set(texts.map((t) => t.toLowerCase())).size !== texts.length) e.options = 'Two options are the same. Make each one different.';
+    if (target === 'scheduled') {
+      if (!scheduleAt) e.schedule = 'Pick the date and time to publish.';
+      else if (new Date(scheduleAt).getTime() <= Date.now()) e.schedule = 'Pick a time in the future.';
+    }
+    if (closesAt && target !== 'draft' && target !== 'archived') {
+      const start = target === 'scheduled' && scheduleAt ? new Date(scheduleAt).getTime() : Date.now();
+      if (new Date(closesAt).getTime() <= start) e.closes = 'The closing time must be after the poll goes live.';
+    }
+    if (uploading) e.image = 'The photo is still uploading. Wait a moment and try again.';
+    setErrors(e);
+    if (e.closes || e.image) setShowMore(true);
+    return Object.keys(e).length === 0;
+  }
+
+  async function save(target: PollStatus) {
+    setSaveError('');
+    if (!validate(target)) return;
+    setBusy(target);
+    try {
+      const scheduledIso = target === 'scheduled' ? fromLocalInput(scheduleAt) : null;
+      const result = await savePoll({
+        id: editId,
+        question: question.trim(),
+        categoryId,
+        options: options.map((o) => ({ id: o.id, text: o.text.trim() })),
+        imageUrl,
+        status: target,
+        scheduledAt: scheduledIso,
+        closesAt: fromLocalInput(closesAt),
+        featured,
+        sponsored,
+        sponsorName: sponsorName.trim(),
+      });
+      setSaved({ slug: result.slug, status: result.status, question: question.trim(), scheduledAt: scheduledIso });
+    } catch (err) {
+      setSaveError(friendlyError(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (loadError) {
+    return (
+      <div className="space-y-4">
+        <ErrorNote>{loadError}</ErrorNote>
+        <Link to="/admin/polls" className={ghost}>Back to Manage Polls</Link>
+      </div>
+    );
+  }
+  if (!loaded || !categories) return <Loading what="the form" />;
+  if (saved) {
+    return (
+      <SuccessScreen
+        saved={saved}
+        onAnother={() => {
+          reset();
+          navigate('/admin/create');
+        }}
+      />
+    );
+  }
+
+  const setOption = (i: number, text: string) => {
+    setOptions((prev) => prev.map((o, j) => (j === i ? { ...o, text } : o)));
+    clearError('options');
+  };
+  const minDateTime = toLocalInput(new Date().toISOString());
+
+  return (
+    <div className="pb-32">
+      <h1 className="text-2xl font-bold text-slate-900">{editId ? 'Edit poll' : duplicateFrom ? 'Duplicate poll' : 'Create poll'}</h1>
+
+      {locked && existing && (
+        <div className="mt-4 rounded-2xl border border-orange-200 bg-orange-50 p-4">
+          <p className="text-base font-semibold text-orange-900">
+            This poll has {formatCount(existing.totalVotes)} {existing.totalVotes === 1 ? 'vote' : 'votes'}, so the question and options are locked.
+          </p>
+          <p className="mt-1 text-sm text-orange-900/80">
+            Changing the wording would change what people voted for. You can still change the category, photo, dates and labels below.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link to={`/admin/create?from=${existing.id}`} className={small}><Copy size={16} /> Duplicate as a new poll</Link>
+            {confirmReset ? (
+              <>
+                <button
+                  type="button"
+                  className={`${small} border-red-600 bg-red-600 text-white hover:bg-red-700`}
+                  onClick={async () => {
+                    try {
+                      await resetVotes(existing.id);
+                      setExisting({ ...existing, totalVotes: 0 });
+                      setConfirmReset(false);
+                    } catch (err) {
+                      setSaveError(friendlyError(err));
+                    }
+                  }}
+                >
+                  Yes, delete all {formatCount(existing.totalVotes)} votes
+                </button>
+                <button type="button" className={small} onClick={() => setConfirmReset(false)}>Cancel</button>
+              </>
+            ) : (
+              <button type="button" className={`${small} text-red-700`} onClick={() => setConfirmReset(true)}>Reset votes to edit wording</button>
+            )}
+          </div>
+          {confirmReset && <p className="mt-2 text-sm font-medium text-red-700">This permanently deletes every vote on this poll. It cannot be undone.</p>}
+        </div>
+      )}
+
+      <div className="mt-5 space-y-6">
+        <div>
+          <label className={label} htmlFor="question">Question</label>
+          <textarea
+            id="question"
+            rows={2}
+            maxLength={200}
+            disabled={locked}
+            value={question}
+            onChange={(e) => {
+              setQuestion(e.target.value);
+              clearError('question');
+            }}
+            placeholder="Chai or coffee?"
+            className={`${input} resize-none text-lg font-semibold`}
+            aria-invalid={!!errors.question}
+          />
+          <div className="mt-1 flex justify-between text-sm">
+            <span className="font-medium text-red-600">{errors.question}</span>
+            <span className="text-slate-500">{question.length}/200</span>
+          </div>
+        </div>
+
+        <div>
+          <span className={label}>Answer options</span>
+          <div className="space-y-2">
+            {options.map((o, i) => (
+              <div key={i} className="flex gap-2">
+                <input
+                  value={o.text}
+                  maxLength={80}
+                  disabled={locked}
+                  onChange={(e) => setOption(i, e.target.value)}
+                  placeholder={`Option ${i + 1}`}
+                  aria-label={`Option ${i + 1}`}
+                  className={input}
+                />
+                {!locked && options.length > 2 && (
+                  <button type="button" aria-label={`Remove option ${i + 1}`} onClick={() => {
+                      setOptions((prev) => prev.filter((_, j) => j !== i));
+                      clearError('options');
+                    }} className={`${ghost} w-12 shrink-0 px-0`}>
+                    <X size={20} />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {errors.options && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.options}</p>}
+          {!locked && options.length < 4 && (
+            <button type="button" onClick={() => setOptions((prev) => [...prev, { text: '' }])} className={`${small} mt-2`}>
+              <Plus size={18} /> Add option
+            </button>
+          )}
+        </div>
+
+        <div>
+          <span className={label}>Category</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Category">
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="radio"
+                aria-checked={categoryId === c.id}
+                onClick={() => {
+                  setCategoryId(c.id);
+                  clearError('category');
+                }}
+                className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${categoryId === c.id ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'}`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+          {categories.length === 0 && <p className="text-sm text-slate-600">No categories yet. <Link to="/admin/categories" className="font-semibold text-blue-700">Add one</Link> first.</p>}
+          {errors.category && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.category}</p>}
+        </div>
+
+        <div>
+          <span className={label}>Photo (optional)</span>
+          {preview ? (
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+              <img src={preview} alt="Poll photo preview" className="aspect-[16/9] w-full object-cover" />
+              {uploading && <div className="absolute inset-0 grid place-items-center bg-white/70 text-base font-semibold text-slate-800">Uploading…</div>}
+              {!uploading && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageUrl(null);
+                    setPreview(null);
+                  }}
+                  className="absolute right-2 top-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-slate-800 shadow"
+                >
+                  <Trash2 size={16} /> Remove
+                </button>
+              )}
+            </div>
+          ) : (
+            <label className={`${ghost} w-full cursor-pointer border-dashed`}>
+              <ImagePlus size={20} /> Add a photo from gallery or camera
+              <input ref={fileInput} type="file" accept="image/*" className="sr-only" onChange={(e) => void pickImage(e.target.files?.[0])} />
+            </label>
+          )}
+          {(imageError || errors.image) && <p className="mt-1.5 text-sm font-medium text-red-600">{imageError || errors.image}</p>}
+          <p className="mt-1.5 text-sm text-slate-500">Use only photos you own or have permission to use.</p>
+        </div>
+
+        {editId && (
+          <div>
+            <label className={label} htmlFor="status">Status</label>
+            <select id="status" value={status} onChange={(e) => setStatus(e.target.value as PollStatus)} className={input}>
+              <option value="draft">Draft (hidden)</option>
+              <option value="published">Published</option>
+              <option value="scheduled">Scheduled</option>
+              <option value="archived">Archived (hidden)</option>
+            </select>
+          </div>
+        )}
+
+        {(showSchedule || (editId && status === 'scheduled')) && (
+          <div ref={scheduleBox} className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+            <label className={label} htmlFor="schedule">Publish automatically on</label>
+            <input id="schedule" type="datetime-local" min={minDateTime} value={scheduleAt} onChange={(e) => {
+              setScheduleAt(e.target.value);
+              clearError('schedule');
+            }} className={input} />
+            {errors.schedule && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.schedule}</p>}
+            <p className="mt-1.5 text-sm text-slate-600">Your local time. It publishes by itself; this page does not need to stay open.</p>
+            {!editId && (
+              <div className="mt-3 flex gap-2">
+                <button type="button" disabled={!!busy} onClick={() => void save('scheduled')} className={`${primary} flex-1`}>
+                  <Clock size={20} /> {busy === 'scheduled' ? 'Scheduling…' : 'Schedule poll'}
+                </button>
+                <button type="button" onClick={() => setShowSchedule(false)} className={ghost}>Cancel</button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-slate-200 bg-white">
+          <button type="button" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} className="flex min-h-12 w-full items-center justify-between px-4 text-base font-semibold text-slate-800">
+            More options
+            <span className="text-sm font-medium text-slate-500">{showMore ? 'Hide' : 'Closing time, featured, sponsored'}</span>
+          </button>
+          {showMore && (
+            <div className="space-y-4 border-t border-slate-200 p-4">
+              <div>
+                <label className={label} htmlFor="closes">Close voting on (optional)</label>
+                <div className="flex gap-2">
+                  <input id="closes" type="datetime-local" min={minDateTime} value={closesAt} onChange={(e) => {
+                    setClosesAt(e.target.value);
+                    clearError('closes');
+                  }} className={input} />
+                  {closesAt && <button type="button" onClick={() => setClosesAt('')} className={ghost}>Clear</button>}
+                </div>
+                {errors.closes && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.closes}</p>}
+              </div>
+              <Toggle checked={featured} onChange={setFeatured} title="Featured poll" hint="Shown first in the feed" />
+              <Toggle checked={sponsored} onChange={setSponsored} title="Sponsored poll" hint="Voters see a clear Sponsored label" />
+              {sponsored && (
+                <div>
+                  <label className={label} htmlFor="sponsor">Sponsor name (optional)</label>
+                  <input id="sponsor" value={sponsorName} maxLength={60} onChange={(e) => setSponsorName(e.target.value)} placeholder="Shown as: Sponsored by …" className={input} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:left-60">
+        <div className="mx-auto max-w-3xl md:px-4">
+          {saveError && <div className="mb-2"><ErrorNote>{saveError}</ErrorNote></div>}
+          {Object.keys(errors).length > 0 && !saveError && <p className="mb-2 text-sm font-medium text-red-600">Fix the highlighted fields above.</p>}
+          {editId ? (
+            <div className="flex gap-2">
+              <Link to="/admin/polls" className={ghost}>Cancel</Link>
+              <button type="button" disabled={!!busy} onClick={() => void save(status)} className={`${primary} flex-1`}>
+                {busy ? 'Saving…' : 'Save changes'}
+              </button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <button type="button" disabled={!!busy} onClick={() => void save('draft')} className={`${ghost} px-3 text-[15px]`}>
+                {busy === 'draft' ? 'Saving…' : 'Save Draft'}
+              </button>
+              <button type="button" disabled={!!busy} onClick={() => setShowSchedule(true)} className={`${ghost} px-3 text-[15px]`}>
+                Schedule
+              </button>
+              <button type="button" disabled={!!busy} onClick={() => void save('published')} className={`${primary} flex-1`}>
+                {busy === 'published' ? 'Publishing…' : 'Publish Now'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
