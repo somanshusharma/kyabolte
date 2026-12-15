@@ -74,3 +74,22 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Reports print as clean pages ("Save as PDF"): no app chrome, no scroll containers. */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+    background: #fff;
+  }
+  .report details > * {
+    display: block;
+  }
+  .report details > summary {
+    display: none;
+  }
+  @page {
+    margin: 16mm 14mm;
+  }
+}

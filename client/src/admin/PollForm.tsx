@@ -32,13 +32,13 @@ function SuccessScreen({ saved, onAnother }: { saved: Saved; onAnother: () => vo
   return (
     <div className="mx-auto max-w-md py-6 text-center">
       <CheckCircle2 size={56} className="mx-auto text-emerald-600" />
-      <h1 className="mt-3 text-2xl font-bold text-slate-900">{title}</h1>
-      <p className="mt-1 text-base text-slate-600">{detail}</p>
-      <p className="mt-4 rounded-xl bg-white px-4 py-3 text-left text-base font-semibold text-slate-900 ring-1 ring-slate-200">{saved.question}</p>
+      <h1 className="mt-3 text-2xl font-bold text-cocoa">{title}</h1>
+      <p className="mt-1 text-base text-stone-600">{detail}</p>
+      <p className="mt-4 rounded-xl bg-white px-4 py-3 text-left text-base font-semibold text-cocoa ring-1 ring-stone-200">{saved.question}</p>
 
       {live ? (
         <div className="mt-4 flex flex-col gap-3">
-          <p className="break-all rounded-xl bg-slate-100 px-4 py-3 text-left font-mono text-sm text-slate-700">{link}</p>
+          <p className="break-all rounded-xl bg-stone-100 px-4 py-3 text-left font-mono text-sm text-stone-700">{link}</p>
           <button
             type="button"
             className={primary}
@@ -59,14 +59,14 @@ function SuccessScreen({ saved, onAnother }: { saved: Saved; onAnother: () => vo
           </a>
         </div>
       ) : (
-        <p className="mt-4 text-sm text-slate-500">The shareable link starts working once the poll is published.</p>
+        <p className="mt-4 text-sm text-stone-500">The shareable link starts working once the poll is published.</p>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-6">
+      <div className="mt-6 flex flex-col gap-3 border-t border-stone-200 pt-6">
         <button type="button" onClick={onAnother} className={live ? ghost : primary}>
           <Plus size={20} /> Create another poll
         </button>
-        <Link to="/admin/polls" className="min-h-11 py-2 text-base font-semibold text-slate-600">Go to Manage Polls</Link>
+        <Link to="/admin/polls" className="min-h-11 py-2 text-base font-semibold text-stone-600">Go to Manage Polls</Link>
       </div>
     </div>
   );
@@ -278,7 +278,7 @@ export function PollFormPage() {
 
   return (
     <div className="pb-32">
-      <h1 className="text-2xl font-bold text-slate-900">{editId ? 'Edit poll' : duplicateFrom ? 'Duplicate poll' : 'Create poll'}</h1>
+      <h1 className="text-2xl font-bold text-cocoa">{editId ? 'Edit poll' : duplicateFrom ? 'Duplicate poll' : 'Create poll'}</h1>
 
       {locked && existing && (
         <div className="mt-4 rounded-2xl border border-orange-200 bg-orange-50 p-4">
@@ -336,7 +336,7 @@ export function PollFormPage() {
           />
           <div className="mt-1 flex justify-between text-sm">
             <span className="font-medium text-red-600">{errors.question}</span>
-            <span className="text-slate-500">{question.length}/200</span>
+            <span className="text-stone-500">{question.length}/200</span>
           </div>
         </div>
 
@@ -386,22 +386,22 @@ export function PollFormPage() {
                   setCategoryId(c.id);
                   clearError('category');
                 }}
-                className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${categoryId === c.id ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'}`}
+                className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${categoryId === c.id ? 'border-teal-700 bg-teal-700 text-white' : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-100'}`}
               >
                 {c.name}
               </button>
             ))}
           </div>
-          {categories.length === 0 && <p className="text-sm text-slate-600">No categories yet. <Link to="/admin/categories" className="font-semibold text-blue-700">Add one</Link> first.</p>}
+          {categories.length === 0 && <p className="text-sm text-stone-600">No categories yet. <Link to="/admin/categories" className="font-semibold text-teal-700">Add one</Link> first.</p>}
           {errors.category && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.category}</p>}
         </div>
 
         <div>
           <span className={label}>Photo (optional)</span>
           {preview ? (
-            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+            <div className="relative overflow-hidden rounded-2xl border border-stone-200 bg-stone-100">
               <img src={preview} alt="Poll photo preview" className="aspect-[16/9] w-full object-cover" />
-              {uploading && <div className="absolute inset-0 grid place-items-center bg-white/70 text-base font-semibold text-slate-800">Uploading…</div>}
+              {uploading && <div className="absolute inset-0 grid place-items-center bg-white/70 text-base font-semibold text-stone-800">Uploading…</div>}
               {!uploading && (
                 <button
                   type="button"
@@ -409,7 +409,7 @@ export function PollFormPage() {
                     setImageUrl(null);
                     setPreview(null);
                   }}
-                  className="absolute right-2 top-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-slate-800 shadow"
+                  className="absolute right-2 top-2 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-stone-800 shadow"
                 >
                   <Trash2 size={16} /> Remove
                 </button>
@@ -422,7 +422,7 @@ export function PollFormPage() {
             </label>
           )}
           {(imageError || errors.image) && <p className="mt-1.5 text-sm font-medium text-red-600">{imageError || errors.image}</p>}
-          <p className="mt-1.5 text-sm text-slate-500">Use only photos you own or have permission to use.</p>
+          <p className="mt-1.5 text-sm text-stone-500">Use only photos you own or have permission to use.</p>
         </div>
 
         {editId && (
@@ -438,14 +438,14 @@ export function PollFormPage() {
         )}
 
         {(showSchedule || (editId && status === 'scheduled')) && (
-          <div ref={scheduleBox} className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+          <div ref={scheduleBox} className="rounded-2xl border border-teal-200 bg-teal-50 p-4">
             <label className={label} htmlFor="schedule">Publish automatically on</label>
             <input id="schedule" type="datetime-local" min={minDateTime} value={scheduleAt} onChange={(e) => {
               setScheduleAt(e.target.value);
               clearError('schedule');
             }} className={input} />
             {errors.schedule && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.schedule}</p>}
-            <p className="mt-1.5 text-sm text-slate-600">Your local time. It publishes by itself; this page does not need to stay open.</p>
+            <p className="mt-1.5 text-sm text-stone-600">Your local time. It publishes by itself; this page does not need to stay open.</p>
             {!editId && (
               <div className="mt-3 flex gap-2">
                 <button type="button" disabled={!!busy} onClick={() => void save('scheduled')} className={`${primary} flex-1`}>
@@ -457,13 +457,13 @@ export function PollFormPage() {
           </div>
         )}
 
-        <div className="rounded-2xl border border-slate-200 bg-white">
-          <button type="button" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} className="flex min-h-12 w-full items-center justify-between px-4 text-base font-semibold text-slate-800">
+        <div className="rounded-2xl border border-stone-200 bg-white">
+          <button type="button" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} className="flex min-h-12 w-full items-center justify-between px-4 text-base font-semibold text-stone-800">
             More options
-            <span className="text-sm font-medium text-slate-500">{showMore ? 'Hide' : 'Closing time, featured, sponsored'}</span>
+            <span className="text-sm font-medium text-stone-500">{showMore ? 'Hide' : 'Closing time, featured, sponsored'}</span>
           </button>
           {showMore && (
-            <div className="space-y-4 border-t border-slate-200 p-4">
+            <div className="space-y-4 border-t border-stone-200 p-4">
               <div>
                 <label className={label} htmlFor="closes">Close voting on (optional)</label>
                 <div className="flex gap-2">
@@ -488,7 +488,7 @@ export function PollFormPage() {
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:left-60">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:left-60">
         <div className="mx-auto max-w-3xl md:px-4">
           {saveError && <div className="mb-2"><ErrorNote>{saveError}</ErrorNote></div>}
           {Object.keys(errors).length > 0 && !saveError && <p className="mb-2 text-sm font-medium text-red-600">Fix the highlighted fields above.</p>}

@@ -74,6 +74,9 @@ before(async () => {
   await db.exec(SUPABASE_STUB);
   await db.exec(read('migrations/20261214000001_schema.sql'));
   await db.exec(read('migrations/20261214000004_site_background.sql'));
+  // Later migrations must not change any of the behaviour checked here.
+  await db.exec(read('migrations/20261215000001_analytics.sql'));
+  await db.exec(read('migrations/20261215000002_research.sql'));
   await db.exec(read('seed.sql'));
   await db.exec(read('seed.sql')); // running twice must not duplicate anything
   for (const name of ['admin', 'asha', 'ravi', 'guest']) {

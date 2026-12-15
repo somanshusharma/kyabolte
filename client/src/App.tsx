@@ -8,6 +8,11 @@ import { ProfilePage } from './pages/ProfilePage';
 
 // The admin panel is loaded only for people who open it.
 const AdminApp = lazy(() => import('./admin/AdminApp'));
+// Research pages (sponsored surveys, shared reports, client portal) also load on demand.
+const SurveyPage = lazy(() => import('./pages/SurveyPage').then((m) => ({ default: m.SurveyPage })));
+const SharedReportPage = lazy(() => import('./pages/ResearchPages').then((m) => ({ default: m.SharedReportPage })));
+const ClientPortal = lazy(() => import('./pages/ResearchPages').then((m) => ({ default: m.ClientPortal })));
+const pageFallback = <div className="grid h-dvh place-items-center bg-ink-900 text-stone-500">Loading…</div>;
 
 function NotFound() {
   return (
@@ -38,11 +43,14 @@ export function App() {
       <Route
         path="/admin/*"
         element={
-          <Suspense fallback={<div className="grid h-dvh place-items-center bg-slate-50 text-slate-500">Loading…</div>}>
+          <Suspense fallback={pageFallback}>
             <AdminApp />
           </Suspense>
         }
       />
+      <Route path="/r/:slug" element={<Suspense fallback={pageFallback}><SurveyPage /></Suspense>} />
+      <Route path="/reports/:token" element={<Suspense fallback={pageFallback}><SharedReportPage /></Suspense>} />
+      <Route path="/client/*" element={<Suspense fallback={pageFallback}><ClientPortal /></Suspense>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

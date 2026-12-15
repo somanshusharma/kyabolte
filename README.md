@@ -35,7 +35,10 @@ In the Supabase dashboard, open **SQL Editor** and run these files in order, pas
 2. `supabase/migrations/20261214000002_storage.sql` (photo bucket)
 3. `supabase/migrations/20261214000003_scheduler.sql` (scheduled publishing)
 4. `supabase/migrations/20261214000004_site_background.sql` (site background setting)
-5. `supabase/seed.sql` (8 categories and 40 opening questions, all with zero votes)
+5. `supabase/migrations/20261215000001_analytics.sql` (anonymous behaviour tracking, vote counters and admin analytics)
+6. `supabase/migrations/20261215000002_research.sql` (Business Insights Studio: clients, sponsored surveys, reports)
+7. `supabase/migrations/20261215000003_analytics_jobs.sql` (scheduled rollups, event clean-up, closing ended projects)
+8. `supabase/seed.sql` (8 categories and 40 opening questions, all with zero votes)
 
 If the scheduler file says the `pg_cron` extension is unavailable, enable it under **Database > Extensions** and run the file again.
 
@@ -85,13 +88,19 @@ Admin access exists only as this value in the database. Nothing in the browser c
 
 ## Admin panel (`/admin`)
 
-Built for a phone first; it also works on tablets and desktops.
+Built for a phone first; it also works on tablets and desktops. Sections:
 
-- **Dashboard**: published polls, total votes, active polls, registered users, recent poll performance, and a large Create Poll button.
+- **Overview**: active now (last 5 minutes), daily, weekly and monthly active visitors, votes, sessions, average session length, votes per session, live polls and POV submissions, with a change against the previous period. Filter by Today, Yesterday, 7 days, 30 days or a custom range, in Indian time.
+- **Live Analytics**: every open poll with votes in the last 1, 5 and 15 minutes and hour. Open one for current percentages, votes per interval (1, 5, 15 or 60 minutes), and two separate percentage charts: the cumulative share (how the public result moved) and the share within each interval (who is voting now). Updates live through Supabase Realtime.
+- **Poll Manager**: the original Create, Manage, Results, Categories and engagement screens.
+- **Trending**: polls ranked by recent votes, distinct networks, engagement and growth (Now, 15 min, 1 hour, Today, Fastest growing, By category). The formula is shown on the screen. **Activity alerts** point out unusual pace, many votes from one network, or a sudden swing, in neutral words; they never judge an opinion.
+- **Audience Analytics**: the session funnel (view, vote, results, share, POV), session lengths, new and returning visitors, devices, how sessions started, weekly retention and per-poll conversion.
+- **POV Insights** and **Predictions & Leaderboard**: ready for `pov_submitted` and `prediction_submitted` events. The public site has neither feature yet, so these screens say so instead of showing numbers.
+- **Business Insights Studio**, **Clients & Research Projects** and **Reports**: see below.
 - **Create Poll**: question, 2 to 4 options, category, optional photo from the gallery or camera, then **Publish Now**, **Schedule** or **Save Draft**. After publishing you get the link with Copy link and Share on WhatsApp.
 - **Manage Polls**: cards with status, votes and dates. Edit, duplicate, publish or unpublish, archive, delete (with confirmation), view results.
 - **Results** for each poll: votes and percentage per option, votes per day for 14 days, share taps by channel, views.
-- **Categories**, **Analytics**, **Settings**.
+- **Settings**.
 - **Site background** (in Settings): upload any photo to show behind the home page and question feed, and choose how strongly it shows. It sits under a wash of the page colour so text stays readable.
 
 **Use it like an app.** Open `/admin` on your phone and choose "Add to Home Screen" (Safari: Share menu; Chrome: browser menu). It installs as "KyaBolte Admin" and opens full screen.
@@ -101,6 +110,27 @@ Built for a phone first; it also works on tablets and desktops.
 **Editing after votes.** Once a poll has votes, its question and options are locked, in the form and in the database, because rewording would change what people voted for. Category, photo, dates and labels stay editable. To change the wording, duplicate it as a new poll, or use **Reset votes**, which deletes that poll's votes after an explicit confirmation.
 
 **Scheduling.** A scheduled poll is hidden from the public until its time. A database job publishes it; your phone does not need to stay on. Even if that job is late, the poll becomes visible on time, because the read rules treat "scheduled and due" as published.
+
+## Analytics: what is tracked
+
+The site records anonymous behaviour events (`poll_viewed`, `poll_swiped`, `vote_submitted`, `results_viewed`, `poll_shared`, and, once those features exist, likes, saves, POVs, predictions and audio plays). Each browser gets a random id; a session ends after 30 minutes without activity. No name, email or phone number is collected to browse or vote.
+
+Events go through the `track_events` database function, which checks every event: known types only, real polls only, `vote_submitted` only when the vote is really stored, and caps per session. Vote counts never come from events: they come from stored votes, through per-minute counters kept by a database trigger. Daily figures are rolled up every 10 minutes by a scheduled job, and raw events older than 13 months are deleted.
+
+Behaviour tracking started on 15 December 2026, so earlier days show votes only.
+
+## Business Insights Studio (sponsored research)
+
+1. **Clients & Research Projects**: add a client, then a project with its objective, audience, geography, dates and response target.
+2. **Survey builder**: yes/no, multiple choice (one or several answers), rating (1 to 5 or 1 to 10) and preference-ranking questions, up to 20 per survey. One choice question can be marked for breakdowns (for example region); groups under 30 responses are never shown. Questions lock once responses arrive.
+3. **Launch** the project and share the survey link (`/r/<slug>`). Every survey shows its sponsor label, for example "Sponsored research by Acme Foods". Each account answers once, and every answer is validated in the database.
+4. Results update live. When the end date passes, a scheduled job marks the project completed.
+5. **Generate report**: freezes the numbers and builds a 14-section report, from executive summary to conclusion. Sections are labelled as observed data, analyst writing or AI interpretation. Export it as PDF (the browser's Save as PDF) or CSV, or create an expiring share link (`/reports/<token>`) that you can revoke.
+6. **Client portal** (`/client`): on a client's page, give an existing account read-only access by email. That person sees only their company's launched projects, live progress, results and reports.
+
+Research answers live in their own tables. They never touch public polls, so a client cannot change organic results.
+
+**AI summary (optional).** The `research-summary` Edge Function asks Claude for a short interpretation of a report's frozen numbers, with instructions not to add figures, causes or demographics. It runs with the admin's own sign-in, never the service-role key. To turn it on, add an `ANTHROPIC_API_KEY` secret to that function in Supabase (**Edge Functions > research-summary > Secrets**). Without it, the button explains that it is not set up. Deploy it with `supabase functions deploy research-summary` if you use another project.
 
 ## Security model
 
@@ -112,6 +142,8 @@ Built for a phone first; it also works on tablets and desktops.
 - **Abuse limits** per network address, enforced in the database: votes per minute, and votes per poll per day. Both are adjustable in Settings. Addresses are stored only as salted hashes.
 - **Admins**: every admin function checks the caller's role in the database. The role column cannot be updated by its owner.
 - **Storage**: anyone can view poll photos; only admins can upload or delete.
+- **Analytics tables** are readable only by admins and written only by database functions and triggers.
+- **Research**: clients and the public have no direct table access. Clients read their own projects only through functions that check their access; share links are random 64-character tokens that expire.
 
 What this does not do: it is not verified one-person-one-vote. Someone who clears their browser data gets a new guest identity. For stronger protection, enable CAPTCHA for anonymous sign-ins in Supabase Auth (Turnstile or hCaptcha), or require phone sign-in.
 
@@ -134,7 +166,7 @@ Before a public launch, check **Authentication > Rate Limits**. Supabase limits 
 | --- | --- |
 | `npm run dev` | Run the site locally |
 | `npm run build` | Typecheck and build to `client/dist` |
-| `npm test` | Database tests and results-logic tests |
+| `npm test` | Database, analytics, research and results-logic tests |
 | `npm run typecheck` | TypeScript check |
 
 `npm test` runs the real migration and seed files against an in-memory Postgres with Supabase's auth pieces stubbed. It checks the security rules, voting, scheduling and admin functions. It does not exercise Supabase Storage, `pg_cron` or the hosted Auth service.
