@@ -24,7 +24,8 @@ export type EventType =
   | 'poll_saved'
   | 'audio_played'
   | 'audio_completed'
-  | 'prediction_submitted';
+  | 'prediction_submitted'
+  | 'challenge_completed';
 
 interface QueuedEvent {
   type: EventType;

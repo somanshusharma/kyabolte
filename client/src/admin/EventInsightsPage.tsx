@@ -5,6 +5,7 @@ import { fetchEventReport, type ReportedEvent } from '../lib/analytics';
 import { formatCount } from '../lib/util';
 import { BarList, ColumnChart, TableView } from './charts';
 import { describeRange, fmtDay, RangePicker, useRange } from './range';
+import { PovModeration, PredictionManager } from './PlayAdmin';
 import { EmptyState, Header, Loading, Panel, Retry, StatTile, useLoad } from './ui';
 
 function EventInsights({
@@ -70,11 +71,12 @@ export function PovInsightsPage() {
       noun={['POV', 'POVs']}
       icon={<MessageSquareQuote size={20} />}
       notLive={
-        <>
-          <p>The public site does not offer POV (point of view) submissions yet, so there is nothing to report.</p>
-          <p className="mt-2">Tracking is ready: when the feature sends a <code className="rounded bg-stone-100 px-1">pov_submitted</code> event, this screen fills in automatically. Nothing here is estimated or sample data.</p>
-        </>
+        <p>
+          Nobody has written a reason yet. Voters can explain their choice from the Why button after voting, and this screen fills in from those real
+          submissions. Nothing here is estimated or sample data.
+        </p>
       }
+      extra={<PovModeration />}
     />
   );
 }
@@ -87,11 +89,12 @@ export function PredictionsPage() {
       noun={['prediction', 'predictions']}
       icon={<Trophy size={20} />}
       notLive={
-        <>
-          <p>The public site does not take predictions yet, so there is no activity or leaderboard to show.</p>
-          <p className="mt-2">Tracking is ready for <code className="rounded bg-stone-100 px-1">prediction_submitted</code> events. A predictor leaderboard also needs each prediction's outcome to be stored and resolved; until then this screen will rank polls by prediction activity only. Nothing here is estimated or sample data.</p>
-        </>
+        <p>
+          No predictions have been made yet. Create one below and open it; activity appears here from real entries. The public leaderboard ranks
+          accounts by points from verified results only. Nothing here is estimated or sample data.
+        </p>
       }
+      extra={<PredictionManager />}
     />
   );
 }

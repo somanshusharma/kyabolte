@@ -1,8 +1,9 @@
-import { Compass, Home, Info, LayoutDashboard, User as UserIcon } from 'lucide-react';
+import { Bell, Bookmark, Compass, Home, Info, LayoutDashboard, Target, Trophy, User as UserIcon, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { brand } from '../brand';
 import { useAuth } from '../lib/auth';
+import { useUnreadCount } from './NotificationBell';
 
 export function BrandMark({ size = 'md', tone = 'dark', tagline = false }: { size?: 'md' | 'lg'; tone?: 'dark' | 'light'; tagline?: boolean }) {
   const box = size === 'lg' ? 'h-10 w-10 rounded-xl text-[22px]' : 'h-8 w-8 rounded-[10px] text-[18px]';
@@ -23,11 +24,25 @@ export function BrandMark({ size = 'md', tone = 'dark', tagline = false }: { siz
   );
 }
 
+/** Desktop sidebar: everything. */
 const nav = [
   { to: '/', label: 'Questions', icon: Home },
   { to: '/explore', label: 'Explore', icon: Compass },
+  { to: '/predict', label: 'Predict', icon: Target },
+  { to: '/challenge', label: 'Weekly challenge', icon: Zap },
+  { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+  { to: '/saved', label: 'Saved', icon: Bookmark },
+  { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/profile', label: 'Profile', icon: UserIcon },
   { to: '/about', label: 'About', icon: Info },
+];
+
+/** Phone bottom bar: the four places people go most. The rest are linked from Profile. */
+const mobileNav = [
+  { to: '/', label: 'Home', icon: Home },
+  { to: '/explore', label: 'Explore', icon: Compass },
+  { to: '/predict', label: 'Predict', icon: Target },
+  { to: '/profile', label: 'Profile', icon: UserIcon },
 ];
 
 /** Feed stays "active" on shared poll URLs too. */
@@ -40,6 +55,7 @@ const feedActive = (path: string) => path === '/' || path.startsWith('/feed') ||
 export function Shell({ children, aside, immersive = false }: { children: ReactNode; aside?: ReactNode; immersive?: boolean }) {
   const { user } = useAuth();
   const path = window.location.pathname;
+  const unread = useUnreadCount();
 
   return (
     <div className="site-bg flex h-dvh text-cocoa">
@@ -60,6 +76,9 @@ export function Shell({ children, aside, immersive = false }: { children: ReactN
             >
               <Icon size={19} />
               {label}
+              {to === '/notifications' && unread > 0 && (
+                <span className="ml-auto rounded-full bg-brand-500 px-1.5 text-xs font-bold text-cocoa">{unread > 9 ? '9+' : unread}</span>
+              )}
             </NavLink>
           ))}
           {user?.role === 'admin' && !user.isAnonymous && (
@@ -73,6 +92,9 @@ export function Shell({ children, aside, immersive = false }: { children: ReactN
           )}
         </nav>
         <p className="mt-auto text-xs leading-relaxed text-ink-300/80">{brand.disclaimer}</p>
+        <p className="mt-2 text-xs text-ink-300/80">
+          <Link to="/terms" className="hover:text-cocoa">Terms</Link> · <Link to="/privacy" className="hover:text-cocoa">Privacy</Link>
+        </p>
       </aside>
 
       <main className="relative min-w-0 flex-1">{children}</main>
@@ -80,7 +102,7 @@ export function Shell({ children, aside, immersive = false }: { children: ReactN
       {aside && <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ink-600 px-5 py-6 xl:block">{aside}</aside>}
 
       <nav className={`fixed inset-x-0 bottom-0 z-30 flex h-[60px] items-stretch border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden ${immersive ? 'border-[#fff]/10 bg-black/70' : 'border-ink-600 bg-ink-900/95'}`}>
-        {nav.map(({ to, label, icon: Icon }) => (
+        {mobileNav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             end={to === '/'}

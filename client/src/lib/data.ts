@@ -1,23 +1,38 @@
-import type { Category, FeedSort, Highlights, Poll, PollBrief, ShareSource } from '../types';
+import type { Category, ContentBlock, FeedSort, Highlights, Poll, PollBrief, PollFormat, ShareSource, SlideLayout } from '../types';
 import { buildResults } from './results';
 import { supabase } from './supabase';
 import { track } from './track';
 import { AppError, arrivedViaShare } from './util';
 
 /** The shape returned by the database's poll_json(). */
-interface RawPoll {
+export interface RawPoll {
   id: string;
   slug: string;
   question: string;
   category: { slug: string; name: string } | null;
   image_url: string | null;
+  video_url?: string | null;
+  audio_url?: string | null;
+  audio_captions?: { start: number; end: number; text: string }[];
+  context_text?: string | null;
+  content_blocks?: ContentBlock[];
+  layout?: SlideLayout;
+  poll_format?: PollFormat;
+  sponsor_note?: string | null;
+  is_election?: boolean;
+  allow_vote_change?: boolean;
+  like_count?: number;
+  pov_count?: number;
+  liked?: boolean;
+  saved?: boolean;
+  my_pov?: boolean;
   is_featured: boolean;
   is_sponsored: boolean;
   sponsor_name: string | null;
   closes_at: string | null;
   total_votes: number;
   closed: boolean;
-  options: { id: string; text: string }[];
+  options: { id: string; text: string; image_url?: string | null }[];
   my_option_id: string | null;
   counts: Record<string, number> | null;
 }
@@ -47,7 +62,7 @@ export function fetchSiteSettings(): Promise<SiteSettings> {
 }
 
 /** Votes needed before the summary stops saying "still developing". */
-const minVotes = () => fetchSiteSettings().then((s) => s.minVotes);
+export const minVotes = () => fetchSiteSettings().then((s) => s.minVotes);
 
 /**
  * Puts the admin's background photo behind the public pages. The photo sits
@@ -66,8 +81,8 @@ export function applySiteBackground(url: string | null, opacity: number) {
   root.style.setProperty('--site-bg-image', `linear-gradient(rgba(255,247,238,${wash}), rgba(255,247,238,${wash})), url("${safe}")`);
 }
 
-function toPoll(raw: RawPoll, min: number): Poll {
-  const options = raw.options.map((o) => ({ id: o.id, label: o.text }));
+export function toPoll(raw: RawPoll, min: number): Poll {
+  const options = raw.options.map((o) => ({ id: o.id, label: o.text, imageUrl: o.image_url ?? null }));
   return {
     id: raw.id,
     slug: raw.slug,
@@ -75,13 +90,28 @@ function toPoll(raw: RawPoll, min: number): Poll {
     category: raw.category?.slug ?? '',
     categoryName: raw.category?.name ?? '',
     options,
+    contentBlocks: Array.isArray(raw.content_blocks) ? raw.content_blocks : [],
+    layout: raw.layout ?? 'auto',
+    format: raw.poll_format ?? 'choice',
     closed: raw.closed,
     closesAt: raw.closes_at,
     featured: raw.is_featured,
     sponsored: raw.is_sponsored,
     sponsorName: raw.sponsor_name,
     imageUrl: raw.image_url,
+    videoUrl: raw.video_url ?? null,
+    audioUrl: raw.audio_url ?? null,
+    captions: Array.isArray(raw.audio_captions) ? raw.audio_captions : [],
+    contextText: raw.context_text ?? null,
+    sponsorNote: raw.sponsor_note ?? null,
+    isElection: !!raw.is_election,
+    allowVoteChange: !!raw.allow_vote_change,
     totalVotes: raw.total_votes,
+    likeCount: raw.like_count ?? 0,
+    povCount: raw.pov_count ?? 0,
+    liked: !!raw.liked,
+    saved: !!raw.saved,
+    hasPov: !!raw.my_pov,
     myVote: raw.my_option_id,
     results: raw.counts ? buildResults(options, raw.counts, raw.my_option_id, min) : null,
   };
@@ -122,7 +152,7 @@ export async function fetchPoll(slug: string): Promise<Poll | null> {
  * identity, so the one-vote-per-person rule is enforced by the database rather
  * than by a flag in the browser.
  */
-async function ensureSession() {
+export async function ensureSession() {
   const { data } = await supabase.auth.getSession();
   if (data.session) return;
   const { error } = await supabase.auth.signInAnonymously();
