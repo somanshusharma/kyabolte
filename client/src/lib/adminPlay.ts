@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { AppError } from './util';
-import type { Caption } from '../types';
+import type { Caption, ContentBlock, Crowd, PollFormat, PredictionAnswer, PredictionConfig, PredictionFormat, RevealCrowd, SlideLayout } from '../types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -8,6 +8,108 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw error;
   return data as T;
+}
+
+// --------------------------------------------------------- slide content
+
+/** Content blocks, layout, format and option images of one poll. */
+export interface PollContent {
+  blocks: ContentBlock[];
+  layout: SlideLayout;
+  format: PollFormat;
+  /** One per option, in option order; empty string for none. */
+  optionImages: string[];
+}
+
+export const emptyContent: PollContent = { blocks: [], layout: 'auto', format: 'choice', optionImages: [] };
+
+export async function getPollContent(id: string): Promise<PollContent> {
+  const [{ data: poll, error }, { data: options, error: optError }] = await Promise.all([
+    supabase.from('polls').select('content_blocks, layout, poll_format').eq('id', id).maybeSingle(),
+    supabase.from('poll_options').select('image_url, display_order, id').eq('poll_id', id).order('display_order').order('id'),
+  ]);
+  if (error) throw error;
+  if (optError) throw optError;
+  if (!poll) return emptyContent;
+  return {
+    blocks: (poll.content_blocks ?? []) as ContentBlock[],
+    layout: (poll.layout ?? 'auto') as SlideLayout,
+    format: (poll.poll_format ?? 'choice') as PollFormat,
+    optionImages: (options ?? []).map((o: any) => o.image_url ?? ''),
+  };
+}
+
+export const savePollContent = (id: string, c: PollContent) =>
+  rpc('admin_save_poll_content', {
+    p_poll_id: id,
+    p: { content_blocks: c.blocks, layout: c.layout, poll_format: c.format, option_images: c.optionImages.map((u) => u || null) },
+  });
+
+// ------------------------------------------------------------ media library
+
+export type MediaBucket = 'poll-images' | 'poll-media' | 'poll-audio';
+export const MEDIA_BUCKETS: { id: MediaBucket; label: string; hint: string }[] = [
+  { id: 'poll-images', label: 'Photos', hint: 'Poll photos, option pictures and slide images. Compressed to JPEG on upload.' },
+  { id: 'poll-media', label: 'Video clips', hint: 'Short MP4 or WebM clips, up to 50 MB. Played muted behind the question.' },
+  { id: 'poll-audio', label: 'Audio stories', hint: 'Audio stories, up to 10 MB.' },
+];
+
+export interface MediaFile {
+  bucket: MediaBucket;
+  path: string;
+  url: string;
+  size: number;
+  type: string;
+  createdAt: string | null;
+}
+
+const monthFolder = () => new Date().toISOString().slice(0, 7);
+
+/** Files in a bucket, newest first. Files live in month folders (YYYY-MM). */
+export async function listMedia(bucket: MediaBucket, months = 12): Promise<MediaFile[]> {
+  const store = supabase.storage.from(bucket);
+  const { data: root, error } = await store.list('', { limit: 1000, sortBy: { column: 'name', order: 'desc' } });
+  if (error) throw error;
+  const folders = (root ?? []).filter((f: any) => !f.id && /^\d{4}-\d{2}$/.test(f.name)).slice(0, months);
+  const looseFiles = (root ?? []).filter((f: any) => f.id).map((f: any) => ({ ...f, folder: '' }));
+  const nested = await Promise.all(
+    folders.map(async (f: any) => {
+      const { data, error: e } = await store.list(f.name, { limit: 1000, sortBy: { column: 'created_at', order: 'desc' } });
+      if (e) throw e;
+      return (data ?? []).filter((x: any) => x.id).map((x: any) => ({ ...x, folder: f.name }));
+    }),
+  );
+  return [...looseFiles, ...nested.flat()]
+    .map((f: any) => {
+      const path = f.folder ? `${f.folder}/${f.name}` : f.name;
+      return {
+        bucket,
+        path,
+        url: store.getPublicUrl(path).data.publicUrl,
+        size: f.metadata?.size ?? 0,
+        type: f.metadata?.mimetype ?? '',
+        createdAt: f.created_at ?? null,
+      };
+    })
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+}
+
+export async function deleteMedia(file: MediaFile) {
+  const { error } = await supabase.storage.from(file.bucket).remove([file.path]);
+  if (error) throw error;
+}
+
+/** Short muted clips for full-screen slides: MP4 or WebM, 50 MB at most. */
+export async function uploadPollVideo(file: File): Promise<string> {
+  if (!['video/mp4', 'video/webm'].includes(file.type)) throw new AppError('Choose an MP4 or WebM video.');
+  if (file.size > 50 * 1024 * 1024) throw new AppError('Videos must be 50 MB or smaller. Trim the clip or export it at a lower quality.');
+  const ext = file.type === 'video/webm' ? 'webm' : 'mp4';
+  const path = `${monthFolder()}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from('poll-media').upload(path, file, { contentType: file.type, cacheControl: '31536000' });
+  if (error) {
+    throw new AppError(/bucket not found/i.test(error.message) ? 'Video storage is not set up yet. Run the media library migration.' : `The video could not be uploaded: ${error.message}`);
+  }
+  return supabase.storage.from('poll-media').getPublicUrl(path).data.publicUrl;
 }
 
 // ------------------------------------------------------------ poll media
@@ -136,9 +238,17 @@ export interface AdminPrediction {
   status: 'draft' | 'open' | 'resolved' | 'void';
   state: string;
   entries: number;
-  options: { id: string; text: string }[];
+  format: PredictionFormat;
+  config: PredictionConfig;
+  contentBlocks: ContentBlock[];
+  imageUrl: string;
+  confidenceEnabled: boolean;
+  revealCrowd: RevealCrowd;
+  options: { id: string; text: string; imageUrl: string }[];
   counts: Record<string, number>;
+  crowd: Crowd | null;
   resolvedOptionId: string | null;
+  resolvedValue: PredictionAnswer | null;
   resolutionNote: string | null;
   resolutionSource: string | null;
 }
@@ -156,20 +266,68 @@ export async function listPredictions(): Promise<AdminPrediction[]> {
     status: r.status,
     state: r.state,
     entries: r.entries ?? 0,
-    options: (r.options ?? []).map((o: any) => ({ id: o.id, text: o.text })),
+    format: r.format ?? 'choice',
+    config: r.config ?? {},
+    contentBlocks: r.content_blocks ?? [],
+    imageUrl: r.image_url ?? '',
+    confidenceEnabled: r.confidence_enabled ?? true,
+    revealCrowd: r.reveal_crowd ?? 'after_entry',
+    options: (r.options ?? []).map((o: any) => ({ id: o.id, text: o.text, imageUrl: o.image_url ?? '' })),
     counts: r.counts ?? {},
+    crowd: r.crowd ?? null,
     resolvedOptionId: r.resolved_option_id ?? null,
+    resolvedValue: r.resolved_value ?? null,
     resolutionNote: r.resolution_note ?? null,
     resolutionSource: r.resolution_source ?? null,
   }));
 }
 
-export const savePrediction = (p: { id?: string; question: string; details: string; categoryId: string | null; closesAt: string; points: number; status: 'draft' | 'open'; options: { id?: string; text: string }[] }) =>
+export interface PredictionDraft {
+  id?: string;
+  question: string;
+  details: string;
+  categoryId: string | null;
+  closesAt: string;
+  points: number;
+  status: 'draft' | 'open';
+  format: PredictionFormat;
+  config: PredictionConfig;
+  contentBlocks: ContentBlock[];
+  imageUrl: string;
+  confidenceEnabled: boolean;
+  revealCrowd: RevealCrowd;
+  options: { id?: string; text: string; imageUrl?: string }[];
+}
+
+export const savePrediction = (p: PredictionDraft) =>
   rpc<{ id: string; slug: string }>('admin_save_prediction', {
-    p: { id: p.id ?? '', question: p.question, details: p.details, category_id: p.categoryId ?? '', closes_at: p.closesAt, points: p.points, status: p.status, options: p.options },
+    p: {
+      id: p.id ?? '',
+      question: p.question,
+      details: p.details,
+      category_id: p.categoryId ?? '',
+      closes_at: p.closesAt,
+      points: p.points,
+      status: p.status,
+      format: p.format,
+      config: p.config,
+      content_blocks: p.contentBlocks,
+      image_url: p.imageUrl,
+      confidence_enabled: p.confidenceEnabled,
+      reveal_crowd: p.revealCrowd,
+      options: p.options.map((o) => ({ id: o.id, text: o.text, image_url: o.imageUrl ?? '' })),
+    },
   });
-export const resolvePrediction = (id: string, optionId: string, note: string, source: string) =>
-  rpc('admin_resolve_prediction', { p_prediction_id: id, p_option_id: optionId, p_note: note, p_source: source || null });
+
+/** Records the verified result: an option for choice formats (custom may list several), a value for the others. */
+export const resolvePrediction = (id: string, result: { optionId: string } | { value: PredictionAnswer }, note: string, source: string) =>
+  rpc('admin_resolve_prediction', {
+    p_prediction_id: id,
+    p_option_id: 'optionId' in result ? result.optionId : null,
+    p_note: note,
+    p_source: source || null,
+    p_value: 'value' in result ? result.value : null,
+  });
 export const voidPrediction = (id: string, note: string) => rpc('admin_void_prediction', { p_prediction_id: id, p_note: note });
 export const deletePrediction = (id: string) => rpc('admin_delete_prediction', { p_prediction_id: id });
 

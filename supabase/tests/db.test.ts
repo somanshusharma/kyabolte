@@ -79,6 +79,9 @@ before(async () => {
   await db.exec(read('migrations/20261215000001_analytics.sql'));
   await db.exec(read('migrations/20261215000002_research.sql'));
   await db.exec(read('migrations/20261216000001_public_features.sql'));
+  await db.exec(read('migrations/20261217000001_indexes_audit.sql'));
+  await db.exec(read('migrations/20261218000001_content_formats.sql'));
+  await db.exec(read('migrations/20261218000002_prediction_engine.sql'));
   await db.exec(read('seed.sql'));
   await db.exec(read('seed.sql')); // running twice must not duplicate anything
   for (const name of ['admin', 'asha', 'ravi', 'guest']) {

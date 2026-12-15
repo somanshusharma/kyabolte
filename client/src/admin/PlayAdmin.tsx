@@ -1,6 +1,10 @@
 import { Check, EyeOff, Eye, Megaphone, Plus, RefreshCw, Sparkles, Trash2, Trophy, Zap } from 'lucide-react';
 import { useState } from 'react';
-import { listPolls, listCategories } from '../lib/admin';
+import { useSearchParams } from 'react-router-dom';
+import { listPolls } from '../lib/admin';
+import { crowdSummary, formatLabel, isChoiceFormat } from '../lib/predictFormats';
+import { CreateSwitcher } from './CreateSwitcher';
+import { PredictionEditor, ResolveBox, blankPred, draftFrom, type PredDraft } from './PredictionEditor';
 import {
   announceChallenge,
   broadcast,
@@ -10,12 +14,9 @@ import {
   listPovs,
   listPredictions,
   refreshPovSummary,
-  resolvePrediction,
   saveChallenge,
-  savePrediction,
   setChallengeStatus,
   setPovStatus,
-  voidPrediction,
   type AdminChallenge,
   type AdminChallengeQuestion,
   type AdminPrediction,
@@ -133,150 +134,17 @@ export function PovModeration() {
 
 // =================================================================== predictions
 
-type PredDraft = { id?: string; question: string; details: string; categoryId: string; closesAt: string; points: number; options: { id?: string; text: string }[]; hasEntries: boolean };
-const blankPred = (): PredDraft => ({ question: '', details: '', categoryId: '', closesAt: '', points: 10, options: [{ text: '' }, { text: '' }], hasEntries: false });
-
-function PredictionEditor({ draft, onDone }: { draft: PredDraft; onDone: () => void }) {
-  const [d, setD] = useState(draft);
-  const cats = useLoad(() => listCategories(), []);
-  const act = useAction();
-  const set = (p: Partial<PredDraft>) => setD({ ...d, ...p });
-
-  const save = (status: 'draft' | 'open') =>
-    act.run(
-      () =>
-        savePrediction({
-          id: d.id,
-          question: d.question.trim(),
-          details: d.details.trim(),
-          categoryId: d.categoryId || null,
-          closesAt: fromLocalInput(d.closesAt) ?? '',
-          points: d.points,
-          status,
-          options: d.options.map((o) => ({ id: o.id, text: o.text.trim() })),
-        }),
-      onDone,
-    );
-
-  return (
-    <Panel title={d.id ? 'Edit prediction' : 'New prediction'} hint="Only use events whose outcome you can verify from a public source.">
-      <div className="space-y-4">
-        <div>
-          <label className={label} htmlFor="pq">Question</label>
-          <input id="pq" className={input} maxLength={200} value={d.question} disabled={d.hasEntries} onChange={(e) => set({ question: e.target.value })} placeholder="Will India win the 3rd Test?" />
-        </div>
-        <div>
-          <label className={label} htmlFor="pd">Details (optional)</label>
-          <textarea id="pd" rows={2} className={input} maxLength={600} value={d.details} onChange={(e) => set({ details: e.target.value })} placeholder="How the result will be decided and which source counts." />
-        </div>
-        <div>
-          <p className={label}>Options</p>
-          <div className="space-y-2">
-            {d.options.map((o, i) => (
-              <div key={i} className="flex gap-2">
-                <input
-                  className={input}
-                  maxLength={80}
-                  disabled={d.hasEntries}
-                  value={o.text}
-                  aria-label={`Option ${i + 1}`}
-                  onChange={(e) => set({ options: d.options.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })}
-                />
-                {d.options.length > 2 && !d.hasEntries && (
-                  <button type="button" aria-label="Remove option" onClick={() => set({ options: d.options.filter((_, j) => j !== i) })} className={ghost}>
-                    <Trash2 size={16} />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-          {d.options.length < 6 && !d.hasEntries && (
-            <button type="button" onClick={() => set({ options: [...d.options, { text: '' }] })} className={`${small} mt-2`}>
-              <Plus size={15} /> Add option
-            </button>
-          )}
-          {d.hasEntries && <p className="mt-1 text-sm text-stone-500">People have predicted, so the question, options and points are locked.</p>}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className={label} htmlFor="pc">Predictions close</label>
-            <input id="pc" type="datetime-local" className={input} value={d.closesAt} onChange={(e) => set({ closesAt: e.target.value })} />
-          </div>
-          <div>
-            <label className={label} htmlFor="pp">Points for a correct call</label>
-            <input id="pp" type="number" min={1} max={1000} className={input} disabled={d.hasEntries} value={d.points} onChange={(e) => set({ points: Number(e.target.value) || 10 })} />
-          </div>
-          <div>
-            <label className={label} htmlFor="pcat">Category</label>
-            <select id="pcat" className={input} value={d.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
-              <option value="">None</option>
-              {cats.data?.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <p className="text-sm text-stone-500">Free to play. No entry fee, stake or cash prize: points have no money value.</p>
-        <ErrorNote>{act.error}</ErrorNote>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={onDone} className={ghost}>Cancel</button>
-          <button type="button" disabled={act.busy} onClick={() => save('draft')} className={ghost}>Save draft</button>
-          <button type="button" disabled={act.busy} onClick={() => save('open')} className={primary}>{act.busy ? 'Saving…' : 'Open for predictions'}</button>
-        </div>
-      </div>
-    </Panel>
-  );
-}
-
-function ResolveBox({ p, onDone }: { p: AdminPrediction; onDone: () => void }) {
-  const [option, setOption] = useState('');
-  const [note, setNote] = useState('');
-  const [source, setSource] = useState('');
-  const act = useAction();
-  return (
-    <div className="mt-3 space-y-3 rounded-xl bg-stone-50 p-3">
-      <p className="text-sm font-semibold">Record the verified result</p>
-      <select className={input} value={option} onChange={(e) => setOption(e.target.value)} aria-label="Winning option">
-        <option value="">Which option happened?</option>
-        {p.options.map((o) => (
-          <option key={o.id} value={o.id}>{o.text}</option>
-        ))}
-      </select>
-      <textarea rows={2} className={input} value={note} maxLength={600} onChange={(e) => setNote(e.target.value)} placeholder="What happened (shown to everyone)" aria-label="Resolution note" />
-      <input type="url" className={input} value={source} onChange={(e) => setSource(e.target.value)} placeholder="https:// source (recommended)" aria-label="Source link" />
-      <ErrorNote>{act.error}</ErrorNote>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={act.busy || !option}
-          onClick={() => window.confirm('Award points to everyone who chose this option and notify all entrants? This cannot be undone.') && act.run(() => resolvePrediction(p.id, option, note, source), onDone)}
-          className={primary}
-        >
-          <Check size={17} /> Confirm result
-        </button>
-        <button
-          type="button"
-          disabled={act.busy}
-          onClick={() => window.confirm('Cancel this prediction? Nobody gets points; entrants are told why.') && act.run(() => voidPrediction(p.id, note), onDone)}
-          className={ghost}
-        >
-          Cancel prediction
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function PredictionManager() {
   const list = useLoad(() => listPredictions(), []);
-  const [editing, setEditing] = useState<PredDraft | null>(null);
+  const [search, setSearch] = useSearchParams();
+  // "Prediction" in the create switcher links here with ?new=1.
+  const [editing, setEditing] = useState<PredDraft | null>(() => (search.get('new') === '1' ? blankPred() : null));
   const [resolving, setResolving] = useState<string | null>(null);
   const act = useAction();
   const done = () => {
     setEditing(null);
     setResolving(null);
+    if (search.get('new')) setSearch({}, { replace: true });
     list.reload();
   };
 
@@ -303,21 +171,22 @@ export function PredictionManager() {
                   <div className="min-w-0">
                     <p className="font-semibold">{p.question}</p>
                     <p className="mt-0.5 text-sm text-stone-500">
-                      <Pill tone={tone}>{label}</Pill> closes {formatDateTime(p.closesAt)} · {formatCount(p.entries)} entries · {p.points} pts
+                      <Pill tone={tone}>{label}</Pill> {formatLabel(p.format)} · closes {formatDateTime(p.closesAt)} · {formatCount(p.entries)} entries · {p.points} pts
                     </p>
-                    {p.entries > 0 && (
+                    {p.entries > 0 && isChoiceFormat(p.format) && (
                       <p className="mt-1 text-xs text-stone-500">
-                        {p.options.map((o) => `${o.text}: ${p.counts[o.id] ?? 0}${p.resolvedOptionId === o.id ? ' ✓' : ''}`).join(' · ')}
+                        {p.options
+                          .map((o) => `${o.text}: ${p.counts[o.id] ?? 0}${p.resolvedOptionId === o.id || p.resolvedValue?.option_ids?.includes(o.id) ? ' ✓' : ''}`)
+                          .join(' · ')}
                       </p>
                     )}
+                    {p.entries > 0 && !isChoiceFormat(p.format) && <p className="mt-1 text-xs text-stone-500">{crowdSummary(p, p.crowd)}</p>}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {(p.status === 'draft' || p.status === 'open') && (
                       <button
                         type="button"
-                        onClick={() =>
-                          setEditing({ id: p.id, question: p.question, details: p.details, categoryId: p.categoryId ?? '', closesAt: toLocalInput(p.closesAt), points: p.points, options: p.options, hasEntries: p.entries > 0 })
-                        }
+                        onClick={() => setEditing(draftFrom(p))}
                         className={small}
                       >
                         Edit
@@ -383,6 +252,7 @@ function ChallengeEditor({ initial, onDone }: { initial: AdminChallenge; onDone:
 
   return (
     <div className="space-y-4">
+      {!c.id && <CreateSwitcher current="challenge" />}
       <Panel title={c.id ? 'Edit challenge' : 'New weekly challenge'} hint="Exactly 20 questions are needed to publish. Free to enter: never add an entry fee.">
         <div className="space-y-4">
           <div>
@@ -467,10 +337,13 @@ function ChallengeEditor({ initial, onDone }: { initial: AdminChallenge; onDone:
 
 export function ChallengeManager() {
   const list = useLoad(() => listChallenges(), []);
-  const [editing, setEditing] = useState<AdminChallenge | null>(null);
+  const [search, setSearch] = useSearchParams();
+  // "Weekly challenge" in the create switcher links here with ?new=1.
+  const [editing, setEditing] = useState<AdminChallenge | null>(() => (search.get('new') === '1' ? blankChallenge() : null));
   const act = useAction();
   const done = () => {
     setEditing(null);
+    if (search.get('new')) setSearch({}, { replace: true });
     list.reload();
   };
   if (editing) return <ChallengeEditor initial={editing} onDone={done} />;

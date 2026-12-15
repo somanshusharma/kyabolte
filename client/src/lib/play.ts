@@ -2,11 +2,13 @@ import type {
   AppNotification,
   Challenge,
   ChallengeQuestion,
+  Crowd,
   Leaderboard,
   MyPoints,
   Poll,
   PovInsights,
   Prediction,
+  PredictionAnswer,
 } from '../types';
 import { ensureSession, minVotes, toPoll, type RawPoll } from './data';
 import { supabase } from './supabase';
@@ -113,21 +115,32 @@ export async function searchSite(query: string): Promise<SiteSearch> {
 
 // ------------------------------------------------------------ predictions
 
-type RawPrediction = {
+export type RawPrediction = {
   id: string;
   slug: string;
   question: string;
   details: string | null;
+  format?: Prediction['format'];
+  config?: Prediction['config'];
+  content_blocks?: Prediction['contentBlocks'];
+  image_url?: string | null;
+  confidence_enabled?: boolean;
+  reveal_crowd?: Prediction['revealCrowd'];
   category: { slug: string; name: string } | null;
   closes_at: string;
   state: Prediction['state'];
   points: number;
-  options: { id: string; text: string }[];
+  options: { id: string; text: string; image_url?: string | null }[];
   entries: number;
   counts: Record<string, number> | null;
+  crowd?: Crowd | null;
   my_option_id: string | null;
+  my_answer?: PredictionAnswer | null;
+  my_confidence?: number | null;
   my_points: number | null;
+  predicted_at?: string | null;
   resolved_option_id: string | null;
+  resolved_value?: PredictionAnswer | null;
   resolution_note: string | null;
   resolution_source: string | null;
   resolved_at: string | null;
@@ -138,16 +151,27 @@ export const toPrediction = (r: RawPrediction): Prediction => ({
   slug: r.slug,
   question: r.question,
   details: r.details,
+  format: r.format ?? 'choice',
+  config: r.config ?? {},
+  contentBlocks: Array.isArray(r.content_blocks) ? r.content_blocks : [],
+  imageUrl: r.image_url ?? null,
+  confidenceEnabled: r.confidence_enabled ?? false,
+  revealCrowd: r.reveal_crowd ?? 'after_entry',
   category: r.category,
   closesAt: r.closes_at,
   state: r.state,
   points: r.points,
-  options: r.options,
+  options: r.options.map((o) => ({ id: o.id, text: o.text, imageUrl: o.image_url ?? null })),
   entries: r.entries,
   counts: r.counts,
+  crowd: r.crowd ?? null,
   myOptionId: r.my_option_id,
+  myAnswer: r.my_answer ?? null,
+  myConfidence: r.my_confidence ?? null,
   myPoints: r.my_points,
+  predictedAt: r.predicted_at ?? null,
   resolvedOptionId: r.resolved_option_id,
+  resolvedValue: r.resolved_value ?? null,
   resolutionNote: r.resolution_note,
   resolutionSource: r.resolution_source,
   resolvedAt: r.resolved_at,
@@ -165,9 +189,19 @@ export async function fetchPrediction(slug: string): Promise<Prediction | null> 
   return r ? toPrediction(r) : null;
 }
 
-export async function submitPrediction(predictionId: string, optionId: string): Promise<Prediction> {
+/** One entry: an option for choice formats, an answer for the others. The server validates both. */
+export type PredictionEntry = { optionId: string } | { answer: PredictionAnswer };
+
+export async function submitPrediction(predictionId: string, entry: PredictionEntry, confidence: number | null = null): Promise<Prediction> {
   await ensureSession();
-  const r = toPrediction(await rpc<RawPrediction>('submit_prediction', { p_prediction_id: predictionId, p_option_id: optionId }));
+  const r = toPrediction(
+    await rpc<RawPrediction>('submit_prediction', {
+      p_prediction_id: predictionId,
+      p_option_id: 'optionId' in entry ? entry.optionId : null,
+      p_answer: 'answer' in entry ? entry.answer : null,
+      p_confidence: confidence,
+    }),
+  );
   track('prediction_submitted', undefined, { prediction_id: predictionId });
   return r;
 }

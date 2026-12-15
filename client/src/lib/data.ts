@@ -1,4 +1,4 @@
-import type { Category, FeedSort, Highlights, Poll, PollBrief, ShareSource } from '../types';
+import type { Category, ContentBlock, FeedSort, Highlights, Poll, PollBrief, PollFormat, ShareSource, SlideLayout } from '../types';
 import { buildResults } from './results';
 import { supabase } from './supabase';
 import { track } from './track';
@@ -15,6 +15,9 @@ export interface RawPoll {
   audio_url?: string | null;
   audio_captions?: { start: number; end: number; text: string }[];
   context_text?: string | null;
+  content_blocks?: ContentBlock[];
+  layout?: SlideLayout;
+  poll_format?: PollFormat;
   sponsor_note?: string | null;
   is_election?: boolean;
   allow_vote_change?: boolean;
@@ -29,7 +32,7 @@ export interface RawPoll {
   closes_at: string | null;
   total_votes: number;
   closed: boolean;
-  options: { id: string; text: string }[];
+  options: { id: string; text: string; image_url?: string | null }[];
   my_option_id: string | null;
   counts: Record<string, number> | null;
 }
@@ -79,7 +82,7 @@ export function applySiteBackground(url: string | null, opacity: number) {
 }
 
 export function toPoll(raw: RawPoll, min: number): Poll {
-  const options = raw.options.map((o) => ({ id: o.id, label: o.text }));
+  const options = raw.options.map((o) => ({ id: o.id, label: o.text, imageUrl: o.image_url ?? null }));
   return {
     id: raw.id,
     slug: raw.slug,
@@ -87,6 +90,9 @@ export function toPoll(raw: RawPoll, min: number): Poll {
     category: raw.category?.slug ?? '',
     categoryName: raw.category?.name ?? '',
     options,
+    contentBlocks: Array.isArray(raw.content_blocks) ? raw.content_blocks : [],
+    layout: raw.layout ?? 'auto',
+    format: raw.poll_format ?? 'choice',
     closed: raw.closed,
     closesAt: raw.closes_at,
     featured: raw.is_featured,

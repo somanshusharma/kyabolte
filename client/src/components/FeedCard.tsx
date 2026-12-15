@@ -1,9 +1,11 @@
 import { Bookmark, BookmarkCheck, Check, ChevronDown, Heart, Info, MessageSquareQuote, Send, Users, Vote } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { formatCount, friendlyError } from '../lib/util';
-import type { Poll } from '../types';
+import type { Poll, SlideLayout } from '../types';
 import { AudioStory } from './AudioStory';
 import { categoryIcon } from './CategoryArt';
+import { ContentBlocks } from './slides/ContentBlocks';
+import { PollOptions } from './slides/PollOptions';
 
 interface Props {
   poll: Poll;
@@ -29,6 +31,23 @@ const backdrop: Record<string, string> = {
   food: '#B93C0B',
   trending: '#9A3412',
 };
+
+/**
+ * The layout a slide is drawn with. 'auto' follows the media: a video fills
+ * the screen, a photo sits on top, an audio story gets its own look, and a
+ * question with no media becomes a text poster. A layout that needs media the
+ * poll does not have falls back to the poster.
+ */
+export function resolveLayout(poll: Pick<Poll, 'layout' | 'videoUrl' | 'imageUrl' | 'audioUrl'>): Exclude<SlideLayout, 'auto'> {
+  if (poll.layout === 'full') return 'full';
+  if (poll.layout === 'photo') return poll.imageUrl ? 'photo' : 'poster';
+  if (poll.layout === 'audio') return 'audio';
+  if (poll.layout === 'poster') return 'poster';
+  if (poll.videoUrl) return 'full';
+  if (poll.imageUrl) return 'photo';
+  if (poll.audioUrl) return 'audio';
+  return 'poster';
+}
 
 function verdict(poll: Poll): { text: string; color: string } | null {
   const r = poll.results;
@@ -60,6 +79,9 @@ export function FeedCard({ poll, onVote, onShare, onNext, onLike, onSave, onPov,
   const hasPhoto = !!poll.imageUrl && !imageFailed;
   const { icon: Icon } = categoryIcon(poll.category);
   const myLabel = poll.options.find((o) => o.id === poll.myVote)?.label;
+  const layout = resolveLayout({ ...poll, imageUrl: hasPhoto ? poll.imageUrl : null, videoUrl: hasVideo ? poll.videoUrl : null });
+  const showVideo = hasVideo && layout === 'full';
+  const background = layout === 'audio' ? 'var(--color-lagoon)' : layout === 'photo' ? 'var(--color-cocoa)' : (backdrop[poll.category] ?? '#2A1A14');
 
   // The background video is muted, and plays only while the card is on screen.
   useEffect(() => {
@@ -67,7 +89,7 @@ export function FeedCard({ poll, onVote, onShare, onNext, onLike, onSave, onPov,
     if (!el) return;
     if (active) el.play().catch(() => {});
     else el.pause();
-  }, [active, hasVideo]);
+  }, [active, showVideo]);
 
   async function vote(optionId: string, changing = false) {
     if ((!canVote && !changing) || pending) return;
@@ -107,9 +129,10 @@ export function FeedCard({ poll, onVote, onShare, onNext, onLike, onSave, onPov,
   return (
     <article
       className="relative h-full w-full overflow-hidden text-white lg:mx-auto lg:max-w-[440px] lg:rounded-[32px]"
-      style={{ backgroundColor: backdrop[poll.category] ?? '#2A1A14' }}
+      style={{ backgroundColor: background }}
+      data-layout={layout}
     >
-      {hasVideo ? (
+      {showVideo ? (
         <video
           ref={video}
           src={poll.videoUrl!}
@@ -122,15 +145,22 @@ export function FeedCard({ poll, onVote, onShare, onNext, onLike, onSave, onPov,
           onError={() => setVideoFailed(true)}
           className="absolute inset-0 h-full w-full object-cover"
         />
-      ) : hasPhoto ? (
+      ) : layout === 'photo' ? (
+        <>
+          <img src={poll.imageUrl!} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="absolute inset-x-0 top-0 h-[55%] w-full object-cover" />
+          <div aria-hidden className="absolute inset-x-0 top-[25%] h-[31%] bg-gradient-to-b from-transparent to-cocoa" />
+        </>
+      ) : layout === 'full' && hasPhoto ? (
         <img src={poll.imageUrl!} alt="" loading="lazy" decoding="async" onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover" />
       ) : (
-        <Icon aria-hidden size={300} strokeWidth={0.9} className="absolute -right-16 top-24 text-white opacity-[0.12]" />
+        <Icon aria-hidden size={layout === 'poster' ? 360 : 300} strokeWidth={0.9} className={`absolute text-white ${layout === 'poster' ? '-right-20 top-16 opacity-[0.10]' : '-right-16 top-24 opacity-[0.12]'}`} />
       )}
       {/* Scrim: keeps the logo and the question readable over any photo or video. */}
       <div
         aria-hidden
-        className={`absolute inset-0 bg-gradient-to-b ${hasPhoto || hasVideo ? 'from-black/60 via-black/10 to-black/85' : 'from-black/30 via-transparent to-black/45'}`}
+        className={`absolute inset-0 bg-gradient-to-b ${
+          layout === 'full' && (hasPhoto || showVideo) ? 'from-black/60 via-black/10 to-black/85' : layout === 'photo' ? 'from-black/55 via-transparent to-transparent' : 'from-black/30 via-transparent to-black/45'
+        }`}
       />
 
       <div className="no-scrollbar relative flex h-full flex-col overflow-y-auto px-5 pb-[84px] pr-[72px] pt-[128px] lg:pb-7 lg:pt-8">
@@ -143,71 +173,29 @@ export function FeedCard({ poll, onVote, onShare, onNext, onLike, onSave, onPov,
             )}
           </div>
 
-          <h2 className="mt-4 inline-block -rotate-2 rounded-md bg-[#FFC83D] px-4 py-2.5 font-display text-[26px] font-extrabold leading-[1.12] tracking-tight text-cocoa shadow-lg sm:text-[30px]">
-            {poll.question}
-          </h2>
+          {layout === 'poster' ? (
+            <h2 className="mt-4 font-display text-[34px] font-extrabold leading-[1.06] tracking-tight text-cream sm:text-[40px]">
+              {poll.question}
+              <span aria-hidden className="mt-3 block h-1.5 w-16 rounded-full bg-sun" />
+            </h2>
+          ) : (
+            <h2 className={`stamp mt-4 rounded-md px-4 py-2.5 font-display text-[26px] font-extrabold leading-[1.12] tracking-tight sm:text-[30px] ${active ? 'animate-stamp' : ''}`}>
+              {poll.question}
+            </h2>
+          )}
 
-          {poll.contextText && <p className="mt-3 text-sm leading-relaxed text-white/90">{poll.contextText}</p>}
+          <ContentBlocks blocks={poll.contentBlocks} legacyContext={poll.contextText} />
 
           {poll.audioUrl && <AudioStory pollId={poll.id} src={poll.audioUrl} captions={poll.captions} active={active} />}
 
-          <div className="mt-4 flex flex-col gap-2.5">
-            {poll.options.map((option, i) => {
-              const res = r?.options[i];
-              const mine = poll.myVote === option.id;
-              const pill = 'relative w-full overflow-hidden rounded-full px-4 py-3.5 text-left text-[16px] font-semibold text-cocoa';
-              const dot = `grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-2 ${mine ? 'border-teal-700 bg-teal-700 text-[#fff]' : 'border-cocoa/70'}`;
-              if (res) {
-                const body = (
-                  <>
-                    <div className={`absolute inset-y-0 left-0 transition-[width] duration-700 ease-out ${mine ? 'bg-[#A7E8DF]' : 'bg-[#FFD9BF]'}`} style={{ width: `${res.pct}%` }} />
-                    <div className="relative flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span className={dot}>{mine && <Check size={14} strokeWidth={3.5} aria-label="Your answer" />}</span>
-                        <span>{option.label}</span>
-                      </span>
-                      <span className="shrink-0 text-right leading-none">
-                        <span className="block font-display text-lg font-extrabold tabular-nums">{res.pct}%</span>
-                        <span className="block text-[11px] font-medium tabular-nums text-cocoa/70">{formatCount(res.votes)}</span>
-                      </span>
-                    </div>
-                  </>
-                );
-                return canChange && !mine ? (
-                  <button
-                    key={option.id}
-                    type="button"
-                    disabled={!!pending}
-                    onClick={() => change(option.id)}
-                    aria-label={`Change my vote to ${option.label}`}
-                    className={`${pill} bg-[#FFF7EE] hover:bg-white disabled:opacity-70`}
-                  >
-                    {body}
-                  </button>
-                ) : (
-                  <div key={option.id} className={`${pill} bg-[#FFF7EE] ${mine ? 'ring-2 ring-[#7DE3D4]' : ''}`}>
-                    {body}
-                  </div>
-                );
-              }
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  disabled={!canVote || !!pending}
-                  onClick={() => vote(option.id)}
-                  aria-busy={pending === option.id}
-                  className={`${pill} flex items-center gap-3 transition-colors active:scale-[0.99] disabled:opacity-70 ${
-                    mine || pending === option.id ? 'bg-[#A7E8DF]' : 'bg-[#FFF7EE] hover:bg-white'
-                  }`}
-                >
-                  <span className={dot}>{mine && <Check size={14} strokeWidth={3.5} />}</span>
-                  {option.label}
-                  {pending === option.id && <span className="ml-auto text-xs font-medium text-cocoa/70">Saving…</span>}
-                </button>
-              );
-            })}
-          </div>
+          <PollOptions
+            poll={poll}
+            pending={pending}
+            canVote={canVote}
+            canChange={canChange}
+            onVote={(id) => void vote(id)}
+            onChange={(id) => void change(id)}
+          />
 
           {error && (
             <p role="alert" className="mt-3 rounded-xl bg-black/55 px-3 py-2 text-sm font-medium text-[#FFC83D]">

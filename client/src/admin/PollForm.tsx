@@ -1,11 +1,15 @@
-import { Check, CheckCircle2, Clock, Copy, ExternalLink, ImagePlus, Plus, Send, Trash2, X } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Copy, ExternalLink, Eye, ImagePlus, Plus, Send, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getPoll, listCategories, resetVotes, savePoll, uploadPollImage } from '../lib/admin';
-import { captionsToText, emptyMedia, getPollMedia, savePollMedia, textToCaptions, type PollMedia } from '../lib/adminPlay';
+import { captionsToText, emptyContent, emptyMedia, getPollContent, getPollMedia, savePollContent, savePollMedia, textToCaptions, type PollMedia } from '../lib/adminPlay';
+import { FeedCard, resolveLayout } from '../components/FeedCard';
+import { BlockEditor, blockProblems } from './BlockEditor';
+import { CreateSwitcher } from './CreateSwitcher';
+import { SlidePreview } from './SlidePreview';
 import { copyText } from '../lib/share';
 import { formatCount, formatDateTime, friendlyError, fromLocalInput, toLocalInput } from '../lib/util';
-import type { AdminCategory, AdminPoll, PollStatus } from '../types';
+import type { AdminCategory, AdminPoll, ContentBlock, Poll, PollFormat, PollStatus, SlideLayout } from '../types';
 import { PollMediaSection } from './PollMediaSection';
 import { ErrorNote, Loading, Toggle, ghost, input, label, pollLink, primary, small, whatsappLink } from './ui';
 
@@ -74,7 +78,20 @@ function SuccessScreen({ saved, onAnother }: { saved: Saved; onAnother: () => vo
   );
 }
 
-type Option = { id?: string; text: string };
+type Option = { id?: string; text: string; imageUrl?: string };
+
+const FORMATS: { value: PollFormat; label: string; hint: string }[] = [
+  { value: 'choice', label: 'Multiple choice', hint: '2 to 4 answers, each with a letter.' },
+  { value: 'yes_no', label: 'YES / NO', hint: 'Two big answers side by side.' },
+  { value: 'image_choice', label: 'Picture options', hint: 'Each answer has its own picture.' },
+];
+const LAYOUTS: { value: SlideLayout; label: string; hint: string }[] = [
+  { value: 'auto', label: 'Automatic', hint: 'Follows the media: video full screen, photo on top, audio story, or a text poster.' },
+  { value: 'photo', label: 'Photo on top', hint: 'The photo fills the top half; answers sit on solid ground below.' },
+  { value: 'full', label: 'Full screen', hint: 'The photo or video fills the whole screen behind the question.' },
+  { value: 'poster', label: 'Text poster', hint: 'Big type on a colour, no photo.' },
+  { value: 'audio', label: 'Audio story', hint: 'Made for polls with an audio story.' },
+];
 const blankOptions = (): Option[] => [{ text: '' }, { text: '' }];
 
 export function PollFormPage() {
@@ -105,6 +122,11 @@ export function PollFormPage() {
   const [media, setMedia] = useState<PollMedia>(emptyMedia);
   const [captionsText, setCaptionsText] = useState('');
   const [showSchedule, setShowSchedule] = useState(false);
+  const [blocks, setBlocks] = useState<ContentBlock[]>([]);
+  const [layout, setLayout] = useState<SlideLayout>('auto');
+  const [format, setFormat] = useState<PollFormat>('choice');
+  const [optionUploading, setOptionUploading] = useState<number | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saveError, setSaveError] = useState('');
@@ -125,10 +147,10 @@ export function PollFormPage() {
   const clearError = (...keys: string[]) =>
     setErrors((prev) => (keys.some((k) => k in prev) ? Object.fromEntries(Object.entries(prev).filter(([k]) => !keys.includes(k))) : prev));
 
-  function fill(poll: AdminPoll, asCopy: boolean) {
+  function fill(poll: AdminPoll, asCopy: boolean, images: string[] = []) {
     setQuestion(poll.question);
     setCategoryId(poll.categoryId);
-    setOptions(poll.options.map((o) => (asCopy ? { text: o.text } : { id: o.id, text: o.text })));
+    setOptions(poll.options.map((o, i) => (asCopy ? { text: o.text, imageUrl: images[i] || '' } : { id: o.id, text: o.text, imageUrl: images[i] || '' })));
     setImageUrl(poll.imageUrl);
     setPreview(poll.imageUrl);
     setFeatured(poll.featured);
@@ -154,6 +176,9 @@ export function PollFormPage() {
     setMedia(emptyMedia);
     setCaptionsText('');
     setShowSchedule(false);
+    setBlocks([]);
+    setLayout('auto');
+    setFormat('choice');
     setErrors({});
     setSaveError('');
     setSaved(null);
@@ -164,8 +189,13 @@ export function PollFormPage() {
     setLoaded(false);
     setLoadError('');
     const sourceId = editId ?? duplicateFrom;
-    Promise.all([listCategories(), sourceId ? getPoll(sourceId) : Promise.resolve(null), sourceId ? getPollMedia(sourceId) : Promise.resolve(emptyMedia)])
-      .then(([cats, poll, m]) => {
+    Promise.all([
+      listCategories(),
+      sourceId ? getPoll(sourceId) : Promise.resolve(null),
+      sourceId ? getPollMedia(sourceId) : Promise.resolve(emptyMedia),
+      sourceId ? getPollContent(sourceId) : Promise.resolve(emptyContent),
+    ])
+      .then(([cats, poll, m, content]) => {
         if (!alive) return;
         setCategories(cats.filter((c) => c.isActive || c.id === poll?.categoryId));
         if (sourceId && !poll) {
@@ -174,12 +204,21 @@ export function PollFormPage() {
         }
         if (poll) {
           setExisting(editId ? poll : null);
-          fill(poll, !editId);
+          fill(poll, !editId, content.optionImages);
           setMedia(m);
+          // Block ids only need to be unique within the poll, so a copy can keep them.
+          setBlocks(content.blocks);
+          setLayout(content.layout);
+          setFormat(content.format);
           setCaptionsText(captionsToText(m.captions));
         } else {
           setExisting(null);
           reset();
+          // "Sponsored poll" in the create switcher opens the form with the label on.
+          if (search.get('sponsored') === '1') {
+            setSponsored(true);
+            setShowMore(true);
+          }
         }
         setLoaded(true);
       })
@@ -208,6 +247,20 @@ export function PollFormPage() {
     }
   }
 
+  async function pickOptionImage(i: number, file: File | undefined) {
+    if (!file) return;
+    setOptionUploading(i);
+    clearError('options');
+    try {
+      const url = await uploadPollImage(file);
+      setOptions((prev) => prev.map((o, j) => (j === i ? { ...o, imageUrl: url } : o)));
+    } catch (err) {
+      setErrors((prev) => ({ ...prev, options: friendlyError(err) }));
+    } finally {
+      setOptionUploading(null);
+    }
+  }
+
   function validate(target: PollStatus): boolean {
     const e: Record<string, string> = {};
     const q = question.trim();
@@ -224,6 +277,11 @@ export function PollFormPage() {
       const start = target === 'scheduled' && scheduleAt ? new Date(scheduleAt).getTime() : Date.now();
       if (new Date(closesAt).getTime() <= start) e.closes = 'The closing time must be after the poll goes live.';
     }
+    if (!e.options && format === 'yes_no' && options.length !== 2) e.options = 'A YES/NO poll needs exactly two options.';
+    if (!e.options && format === 'image_choice' && options.some((o) => !o.imageUrl)) e.options = 'Add a picture for every option, or choose another format.';
+    if (optionUploading !== null) e.options = 'An option picture is still uploading.';
+    const problems = blockProblems(blocks);
+    if (problems.length) e.blocks = problems.join(' ');
     if (uploading) e.image = 'The photo is still uploading. Wait a moment and try again.';
     setErrors(e);
     if (e.closes || e.image) setShowMore(true);
@@ -263,6 +321,12 @@ export function PollFormPage() {
         setSaveError('The poll was saved, but its story and media settings were not: ' + friendlyError(err) + ' Open the poll again to fix them.');
         return;
       }
+      try {
+        await savePollContent(result.id, { blocks, layout, format, optionImages: options.map((o) => o.imageUrl || '') });
+      } catch (err) {
+        setSaveError('The poll was saved, but its slide settings (format, layout, blocks or option pictures) were not: ' + friendlyError(err) + ' Open the poll again to fix them.');
+        return;
+      }
       setSaved({ slug: result.slug, status: result.status, question: question.trim(), scheduledAt: scheduledIso });
     } catch (err) {
       setSaveError(friendlyError(err));
@@ -298,8 +362,47 @@ export function PollFormPage() {
   };
   const minDateTime = toLocalInput(new Date().toISOString());
 
+  /** The slide as it will look, with no votes: built from the form, never sent anywhere. */
+  const previewPoll = (): Poll => {
+    const cat = categories.find((c) => c.id === categoryId);
+    return {
+      id: 'preview',
+      slug: 'preview',
+      question: question.trim() || 'Your question appears here',
+      category: cat?.slug ?? '',
+      categoryName: cat?.name ?? '',
+      options: options.map((o, i) => ({ id: `preview-${i}`, label: o.text.trim() || `Option ${i + 1}`, imageUrl: o.imageUrl || null })),
+      contentBlocks: blocks,
+      layout,
+      format,
+      closed: false,
+      closesAt: null,
+      featured,
+      sponsored,
+      sponsorName: sponsorName.trim() || null,
+      imageUrl: preview,
+      videoUrl: media.videoUrl || null,
+      audioUrl: media.audioUrl || null,
+      captions: [],
+      contextText: media.contextText || null,
+      sponsorNote: sponsored ? media.sponsorNote || null : null,
+      isElection: media.isElection,
+      allowVoteChange: media.allowVoteChange,
+      totalVotes: 0,
+      likeCount: 0,
+      povCount: 0,
+      liked: false,
+      saved: false,
+      hasPov: false,
+      myVote: null,
+      results: null,
+    };
+  };
+
   return (
-    <div className="pb-32">
+    <div className="pb-32 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-8">
+      <div className="min-w-0">
+      {!editId && !duplicateFrom && <CreateSwitcher current={sponsored ? 'sponsored' : 'poll'} />}
       <h1 className="text-2xl font-bold text-cocoa">{editId ? 'Edit poll' : duplicateFrom ? 'Duplicate poll' : 'Create poll'}</h1>
 
       {locked && existing && (
@@ -363,10 +466,47 @@ export function PollFormPage() {
         </div>
 
         <div>
+          <span className={label}>Format</span>
+          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Format">
+            {FORMATS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                role="radio"
+                aria-checked={format === f.value}
+                disabled={locked && f.value === 'image_choice' && options.some((o) => !o.imageUrl)}
+                onClick={() => {
+                  setFormat(f.value);
+                  clearError('options');
+                  if (f.value === 'yes_no' && !locked && options.length === 2 && options.every((o) => !o.text.trim())) {
+                    setOptions([{ text: 'Yes' }, { text: 'No' }]);
+                  }
+                }}
+                className={`rounded-xl border p-3 text-left disabled:opacity-50 ${format === f.value ? 'border-teal-700 bg-teal-50 ring-1 ring-teal-700' : 'border-stone-300 bg-white hover:bg-stone-50'}`}
+              >
+                <span className="block text-sm font-bold">{f.label}</span>
+                <span className="block text-xs text-stone-500">{f.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
           <span className={label}>Answer options</span>
           <div className="space-y-2">
             {options.map((o, i) => (
               <div key={i} className="flex gap-2">
+                {format === 'image_choice' && (
+                  <label className={`relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-stone-300 bg-stone-50 ${locked ? '' : 'cursor-pointer hover:border-teal-700'}`}>
+                    {o.imageUrl ? <img src={o.imageUrl} alt="" className="h-full w-full object-cover" /> : <ImagePlus size={18} className="text-stone-500" />}
+                    {optionUploading === i && <span className="absolute inset-0 grid place-items-center bg-white/80 text-[10px] font-bold">…</span>}
+                    <span className="sr-only">{o.imageUrl ? `Replace picture for option ${i + 1}` : `Add picture for option ${i + 1}`}</span>
+                    <input type="file" accept="image/*" className="sr-only" disabled={locked || optionUploading !== null} onChange={(e) => {
+                      void pickOptionImage(i, e.target.files?.[0]);
+                      e.target.value = '';
+                    }} />
+                  </label>
+                )}
                 <input
                   value={o.text}
                   maxLength={80}
@@ -388,7 +528,7 @@ export function PollFormPage() {
             ))}
           </div>
           {errors.options && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.options}</p>}
-          {!locked && options.length < 4 && (
+          {!locked && options.length < (format === 'yes_no' ? 2 : 4) && (
             <button type="button" onClick={() => setOptions((prev) => [...prev, { text: '' }])} className={`${small} mt-2`}>
               <Plus size={18} /> Add option
             </button>
@@ -445,6 +585,29 @@ export function PollFormPage() {
           )}
           {(imageError || errors.image) && <p className="mt-1.5 text-sm font-medium text-red-600">{imageError || errors.image}</p>}
           <p className="mt-1.5 text-sm text-stone-500">Use only photos you own or have permission to use.</p>
+        </div>
+
+        <div>
+          <label className={label} htmlFor="layout">Slide layout</label>
+          <select id="layout" value={layout} onChange={(e) => setLayout(e.target.value as SlideLayout)} className={input}>
+            {LAYOUTS.map((l) => (
+              <option key={l.value} value={l.value}>{l.label}</option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-sm text-stone-500">
+            {LAYOUTS.find((l) => l.value === layout)?.hint} Shown as: <b>{LAYOUTS.find((l) => l.value === resolveLayout({ layout, imageUrl, videoUrl: media.videoUrl || null, audioUrl: media.audioUrl || null }))?.label}</b>.
+          </p>
+        </div>
+
+        <div>
+          <BlockEditor blocks={blocks} onChange={(b) => {
+            setBlocks(b);
+            clearError('blocks');
+          }} />
+          {errors.blocks && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.blocks}</p>}
+          {blocks.length > 0 && media.contextText && (
+            <p className="mt-1.5 text-sm text-stone-500">When a poll has blocks, the older “Context” field below is not shown. Move it into a Context block if you still want it.</p>
+          )}
         </div>
 
         {editId && (
@@ -511,6 +674,30 @@ export function PollFormPage() {
           )}
         </div>
       </div>
+      </div>
+
+      <aside className="mt-6 xl:mt-0">
+        <div className="xl:sticky xl:top-4">
+          <button type="button" onClick={() => setShowPreview(!showPreview)} aria-expanded={showPreview} className={`${ghost} w-full xl:hidden`}>
+            <Eye size={18} /> {showPreview ? 'Hide preview' : 'Show preview'}
+          </button>
+          <div className={`${showPreview ? 'mt-3 block' : 'hidden'} xl:mt-0 xl:block`}>
+            <SlidePreview>
+              <FeedCard
+                poll={previewPoll()}
+                active
+                onVote={async () => {}}
+                onShare={() => {}}
+                onNext={() => {}}
+                onLike={async () => {}}
+                onSave={async () => {}}
+                onPov={() => {}}
+                progress={{ index: 1, total: 1 }}
+              />
+            </SlidePreview>
+          </div>
+        </div>
+      </aside>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 md:left-60">
         <div className="mx-auto max-w-3xl md:px-4">

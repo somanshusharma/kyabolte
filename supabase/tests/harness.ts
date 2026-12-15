@@ -16,6 +16,9 @@ export const MIGRATIONS = [
   'migrations/20261215000001_analytics.sql',
   'migrations/20261215000002_research.sql',
   'migrations/20261216000001_public_features.sql',
+  'migrations/20261217000001_indexes_audit.sql',
+  'migrations/20261218000001_content_formats.sql',
+  'migrations/20261218000002_prediction_engine.sql',
 ];
 
 const SUPABASE_STUB = `
@@ -68,6 +71,8 @@ export async function createDb(userNames: string[]) {
       return (await db.query(sql, params)).rows as T[];
     } finally {
       await db.exec('reset role');
+      // Direct queries after this run like the SQL editor: no signed-in user.
+      await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
     }
   }
   /** One value from a `select ... as r` query. */

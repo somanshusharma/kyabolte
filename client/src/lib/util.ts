@@ -58,7 +58,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_NAME: 'Use 2 to 40 characters, without links or contact details.',
   ADMIN_ACCOUNT: 'Admin accounts cannot be deleted from here.',
   // Admin: public features
-  INVALID_MEDIA: 'Audio and video links must start with https://.',
+  INVALID_MEDIA: 'Image, audio and video links must start with https://.',
   INVALID_CAPTIONS: 'Each caption needs a start, an end after it, and 1 to 200 characters of text (up to 80 captions).',
   TEXT_TOO_LONG: 'Keep the context under 400 characters and the campaign note under 200.',
   INVALID_DEADLINE: 'Pick a deadline in the future.',
@@ -75,6 +75,17 @@ const MESSAGES: Record<string, string> = {
   INVALID_WINNERS: 'Choose between 0 and 100 winners.',
   INVALID_KIND: 'That notification type is not available.',
   INVALID_NOTIFICATION: 'Write a title (up to 120 characters), a message under 400, and a link that starts with /.',
+  // Slide content and formats
+  INVALID_BLOCKS: 'Check the content blocks: links must start with https://, galleries take 2 to 6 images, and text must fit its limit.',
+  INVALID_LAYOUT: 'That layout is not available.',
+  INVALID_FORMAT: 'That format is not available.',
+  YES_NO_NEEDS_TWO_OPTIONS: 'A YES/NO poll needs exactly two options.',
+  IMAGE_CHOICE_NEEDS_IMAGES: 'Image options need a picture for every option.',
+  INVALID_CONFIG: 'Check the format settings: the range, the teams, the dates or the items to rank.',
+  INVALID_ANSWER: 'That answer is outside what this prediction accepts. Check the range and try again.',
+  INVALID_RESULT: 'Enter the verified result in the shape this format needs.',
+  INVALID_CONFIDENCE: 'Pick a confidence between 50% and 100%.',
+  INVALID_REVEAL: 'Choose when people see how others predicted.',
 };
 
 export function friendlyError(err: unknown): string {

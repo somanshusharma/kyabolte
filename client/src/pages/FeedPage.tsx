@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Flame, Search } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { castVote, fetchCategories, fetchFeed, fetchHighlights, fetchPoll, trackView } from '../lib/data';
 import { track } from '../lib/track';
@@ -8,13 +8,32 @@ import { brand } from '../brand';
 import { FeedCard } from '../components/FeedCard';
 import { PovSheet } from '../components/PovSheet';
 import { ShareSheet } from '../components/ShareSheet';
-import { setLike, setSaved } from '../lib/play';
+import { fetchPrediction, fetchPredictions, setLike, setSaved } from '../lib/play';
+import { PredictionSlide } from '../components/slides/PredictionSlide';
+import { hasPredicted } from '../components/predict/PredictionPlay';
 import { BrandMark, Shell } from '../components/Shell';
 import { NotificationBell, useUnreadCount } from '../components/NotificationBell';
 import { useAuth } from '../lib/auth';
-import type { Category, FeedSort, Highlights, Poll, PollBrief } from '../types';
+import type { Category, FeedSort, Highlights, Poll, PollBrief, Prediction } from '../types';
 
 type Filter = { kind: 'sort'; sort: FeedSort } | { kind: 'category'; slug: string };
+type Slide = { kind: 'poll'; poll: Poll } | { kind: 'prediction'; prediction: Prediction };
+
+/** A prediction slide follows every this many questions. */
+const PREDICTION_EVERY = 4;
+/** Slides this far from the one on screen render in full; the rest are empty frames of the same size. */
+const WINDOW = 2;
+
+/** Questions with an open prediction after every few, in a stable order. */
+function interleave(polls: Poll[], predictions: Prediction[]): Slide[] {
+  const out: Slide[] = [];
+  let next = 0;
+  polls.forEach((poll, i) => {
+    out.push({ kind: 'poll', poll });
+    if ((i + 1) % PREDICTION_EVERY === 0 && next < predictions.length) out.push({ kind: 'prediction', prediction: predictions[next++] });
+  });
+  return out;
+}
 
 /** The home page links here with ?category= or ?sort= to open a filtered feed. */
 function initialFilter(): Filter {
@@ -62,6 +81,7 @@ export function FeedPage() {
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const [total, setTotal] = useState(0);
   const [polls, setPolls] = useState<Poll[]>([]);
+  const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -112,8 +132,14 @@ export function FeedPage() {
         if (!pinned) setPinMissing(true);
       }
       pinnedId.current = pinned?.id ?? null;
-      const feed = await loadPage(1);
+      // Predictions join the default feed and category feeds; the sorted views stay questions only.
+      const withPredictions = isDefault || filter.kind === 'category';
+      const [feed, open] = await Promise.all([
+        loadPage(1),
+        withPredictions ? fetchPredictions('open').catch(() => [] as Prediction[]) : Promise.resolve([] as Prediction[]),
+      ]);
       if (id !== request.current) return;
+      setPredictions(open.filter((pr) => !hasPredicted(pr) && (filter.kind !== 'category' || pr.category?.slug === filter.slug)));
       setPolls(pinned ? [pinned, ...feed.polls] : feed.polls);
       setTotal(feed.total + (pinned ? 1 : 0));
       setHasMore(feed.hasMore);
@@ -147,6 +173,8 @@ export function FeedPage() {
     }
   }, [loadPage, hasMore, loadingMore, moreFailed, page]);
 
+  const slides = useMemo(() => interleave(polls, predictions), [polls, predictions]);
+
   // Track which question is on screen.
   useEffect(() => {
     const root = scroller.current;
@@ -161,11 +189,13 @@ export function FeedPage() {
     );
     root.querySelectorAll('[data-index]').forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [polls.length, hasMore, loading]);
+  }, [slides.length, hasMore, loading]);
 
   // Keep the address bar on the current question, count the view, and prefetch.
   useEffect(() => {
-    const poll = polls[active];
+    const slide = slides[active];
+    const poll = slide?.kind === 'poll' ? slide.poll : null;
+    if (slide?.kind === 'prediction') window.history.replaceState(window.history.state, '', `/predict/${slide.prediction.slug}`);
     if (poll) {
       // The share flag is already remembered for the session, so the URL stays clean for copying.
       window.history.replaceState(window.history.state, '', `/p/${poll.slug}`);
@@ -173,19 +203,20 @@ export function FeedPage() {
         viewed.current.add(poll.id);
         trackView(poll.id, !!poll.results);
       }
-      if (active !== lastActive.current) {
-        track('poll_swiped', undefined, { direction: active > lastActive.current ? 'next' : 'previous' });
-        lastActive.current = active;
-      }
     }
-    if (active >= polls.length - 3) void loadMore();
-  }, [active, polls, loadMore]);
+    if (slide && active !== lastActive.current) {
+      track('poll_swiped', undefined, { direction: active > lastActive.current ? 'next' : 'previous' });
+      lastActive.current = active;
+    }
+    if (active >= slides.length - 3) void loadMore();
+  }, [active, slides, loadMore]);
 
   const go = useCallback((index: number) => {
     scroller.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
-  const lastIndex = polls.length; // the closing card sits after the last poll
+  const lastIndex = slides.length; // the closing card sits after the last slide
+  const progressTotal = Math.max(total + (slides.length - polls.length), slides.length);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -210,6 +241,16 @@ export function FeedPage() {
     const updated = await castVote(poll.id, optionId);
     setPolls((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
   }, []);
+
+  const updatePrediction = useCallback((next: Prediction) => {
+    setPredictions((prev) => prev.map((p) => (p.id === next.id ? next : p)));
+  }, []);
+  const refreshPrediction = useCallback(
+    (slug: string) => {
+      fetchPrediction(slug).then((p) => p && updatePrediction(p), () => {});
+    },
+    [updatePrediction],
+  );
 
   const like = useCallback(
     async (poll: Poll) => {
@@ -276,7 +317,7 @@ export function FeedPage() {
         <div aria-hidden className="absolute inset-x-0 top-0 z-30 h-[3px] bg-ink-700/60">
           <div
             className="h-full bg-brand-500 transition-[width] duration-300"
-            style={{ width: `${Math.min(100, ((active + 1) / Math.max(total, polls.length)) * 100)}%` }}
+            style={{ width: `${Math.min(100, ((active + 1) / progressTotal) * 100)}%` }}
           />
         </div>
       )}
@@ -309,29 +350,46 @@ export function FeedPage() {
 
         {!loading &&
           !error &&
-          polls.map((poll, i) => (
-            <section key={poll.id} data-index={i} className="relative h-full snap-start snap-always lg:pb-6 lg:pt-28">
-              {i === 0 && pinMissing && (
-                <p className="absolute inset-x-5 top-[128px] z-10 rounded-xl bg-black/65 px-3 py-2 text-sm text-[#fff] backdrop-blur lg:left-1/2 lg:top-32 lg:w-[400px] lg:-translate-x-1/2">
-                  That question is no longer available. Here is what people are voting on now.
-                </p>
-              )}
-              <FeedCard
-                poll={poll}
-                active={i === active}
-                onVote={vote}
-                onShare={setSharing}
-                onLike={like}
-                onSave={save}
-                onPov={setExplaining}
-                onNext={() => go(i + 1)}
-                progress={{ index: i + 1, total: Math.max(total, polls.length) }}
-              />
-            </section>
-          ))}
+          slides.map((slide, i) => {
+            const near = Math.abs(i - active) <= WINDOW;
+            const key = slide.kind === 'poll' ? slide.poll.id : `prediction-${slide.prediction.id}`;
+            return (
+              <section key={key} data-index={i} className="relative h-full snap-start snap-always lg:pb-6 lg:pt-28">
+                {i === 0 && pinMissing && (
+                  <p className="absolute inset-x-5 top-[128px] z-10 rounded-xl bg-black/65 px-3 py-2 text-sm text-[#fff] backdrop-blur lg:left-1/2 lg:top-32 lg:w-[400px] lg:-translate-x-1/2">
+                    That question is no longer available. Here is what people are voting on now.
+                  </p>
+                )}
+                {!near ? (
+                  // Far from the screen: an empty frame keeps the scroll position without the cost of the slide.
+                  <div aria-hidden className={`h-full w-full lg:mx-auto lg:max-w-[440px] lg:rounded-[32px] ${slide.kind === 'poll' ? 'bg-cocoa' : 'bg-lagoon-deep'}`} />
+                ) : slide.kind === 'poll' ? (
+                  <FeedCard
+                    poll={slide.poll}
+                    active={i === active}
+                    onVote={vote}
+                    onShare={setSharing}
+                    onLike={like}
+                    onSave={save}
+                    onPov={setExplaining}
+                    onNext={() => go(i + 1)}
+                    progress={{ index: i + 1, total: progressTotal }}
+                  />
+                ) : (
+                  <PredictionSlide
+                    p={slide.prediction}
+                    onUpdate={updatePrediction}
+                    onRefresh={() => refreshPrediction(slide.prediction.slug)}
+                    onNext={() => go(i + 1)}
+                    progress={{ index: i + 1, total: progressTotal }}
+                  />
+                )}
+              </section>
+            );
+          })}
 
         {!loading && !error && (
-          <section data-index={polls.length} className="grid h-full snap-start place-items-center px-6 pb-[76px] pt-[124px] text-center lg:pb-8 lg:pt-28">
+          <section data-index={slides.length} className="grid h-full snap-start place-items-center px-6 pb-[76px] pt-[124px] text-center lg:pb-8 lg:pt-28">
             {moreFailed ? (
               <div>
                 <p className="font-display text-xl font-bold">Couldn't load more questions</p>

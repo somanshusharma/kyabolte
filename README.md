@@ -200,9 +200,3 @@ Before a public launch, check **Authentication > Rate Limits**. Supabase limits 
 - **Counts** are computed from vote rows on each request. That is exact and fine at MVP scale; add cached per-option counters when single polls reach hundreds of thousands of votes.
 - **Search** is a simple text match on the question.
 - **No password reset screen** yet.
-
-## Files left over from earlier versions
-
-Earlier versions used an Express server. If your folder still has them, delete the `server` folder, `client/src/api.ts` and `client/src/pages/AdminPage.tsx`. They are no longer used.
-#   k y a b o l t e  
- 

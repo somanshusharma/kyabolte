@@ -1,6 +1,6 @@
-import { Music, Trash2 } from 'lucide-react';
+import { Film, Music, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { uploadPollAudio, type PollMedia } from '../lib/adminPlay';
+import { uploadPollAudio, uploadPollVideo, type PollMedia } from '../lib/adminPlay';
 import { friendlyError } from '../lib/util';
 import { ErrorNote, Toggle, ghost, input, label } from './ui';
 
@@ -24,6 +24,23 @@ export function PollMediaSection({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const videoFile = useRef<HTMLInputElement>(null);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoError, setVideoError] = useState('');
+
+  async function pickVideo(f: File | undefined) {
+    if (!f) return;
+    setVideoBusy(true);
+    setVideoError('');
+    try {
+      set({ videoUrl: await uploadPollVideo(f) });
+    } catch (err) {
+      setVideoError(friendlyError(err));
+    } finally {
+      setVideoBusy(false);
+      if (videoFile.current) videoFile.current.value = '';
+    }
+  }
   const set = (patch: Partial<PollMedia>) => onChange({ ...media, ...patch });
 
   async function pick(f: File | undefined) {
@@ -84,8 +101,15 @@ export function PollMediaSection({
 
           <div>
             <label className={label} htmlFor="video">Background video URL (optional)</label>
-            <input id="video" type="url" value={media.videoUrl} onChange={(e) => set({ videoUrl: e.target.value })} placeholder="https://…/clip.mp4" className={input} />
-            <p className="mt-1 text-sm text-stone-500">A short, muted MP4 that loops behind the question while it is on screen. Use https and a file you have the rights to.</p>
+            <div className="flex gap-2">
+              <input id="video" type="url" value={media.videoUrl} onChange={(e) => set({ videoUrl: e.target.value })} placeholder="https://…/clip.mp4" className={input} />
+              <button type="button" disabled={videoBusy} onClick={() => videoFile.current?.click()} className={`${ghost} shrink-0`}>
+                <Film size={18} /> {videoBusy ? 'Uploading…' : 'Upload clip'}
+              </button>
+            </div>
+            <input ref={videoFile} type="file" accept="video/mp4,video/webm" className="hidden" onChange={(e) => void pickVideo(e.target.files?.[0])} />
+            <ErrorNote>{videoError}</ErrorNote>
+            <p className="mt-1 text-sm text-stone-500">A short, muted MP4 or WebM (up to 50 MB) that loops behind the question while it is on screen. Use a file you have the rights to.</p>
           </div>
 
           <div>
