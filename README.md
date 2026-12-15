@@ -132,6 +132,20 @@ Research answers live in their own tables. They never touch public polls, so a c
 
 **AI summary (optional).** The `research-summary` Edge Function asks Claude for a short interpretation of a report's frozen numbers, with instructions not to add figures, causes or demographics. It runs with the admin's own sign-in, never the service-role key. To turn it on, add an `ANTHROPIC_API_KEY` secret to that function in Supabase (**Edge Functions > research-summary > Secrets**). Without it, the button explains that it is not set up. Deploy it with `supabase functions deploy research-summary` if you use another project.
 
+## Public features
+
+All of these run through database functions that check every rule on the server; the browser cannot change counts, points or rankings.
+
+- **Feed** (`/`): one question per screen with snap scrolling. Each card can carry a 15–20 s audio story (never autoplays; pauses when off screen; one at a time; captions), a muted background video, context text, likes, saves, sharing and a **Why** button.
+- **Voting**: one vote per person per question, enforced by the database. Votes are final unless the poll allows changing your answer (changing removes your written reason).
+- **POVs (reasons)**: after voting, people can say why (10–500 characters, no links or contact details). Reasons are private. Voters see only an AI summary, labelled as AI-generated, made by the `pov-summary` Edge Function once a poll has at least `min_povs_for_summary` (default 20) visible reasons. Admins can hide reasons and re-run the summary under POV Insights.
+- **Explore** (`/explore`): Trending, Most voted, Newest, Most discussed, topics, and search across questions, topics and predictions.
+- **Predictions** (`/predict`) and **Leaderboard** (`/leaderboard`): free predictions that lock at a deadline; an admin records the verified result with a note and source, and correct calls earn points. No money, stakes or fees. The leaderboard (week, month, all time) lists accounts with at least `leaderboard_min_resolved` (default 3) resolved predictions.
+- **Weekly challenge** (`/challenge`): exactly 20 questions, free, one submission. Prizes show only when an admin marks them confirmed. Admins announce winners after closing (Admin → Challenge & Notifications).
+- **Saved** (`/saved`), **Notifications** (`/notifications`, in-app; browser permission is asked only from a button), **Profile** (display name, points, badges, data download, delete), **Terms** and **Privacy** (plain-language drafts: get a legal review before running prizes or sponsored campaigns at scale).
+
+Setup for these: run migrations `20261216000001_public_features.sql` and `20261216000002_audio_storage.sql`, deploy `supabase/functions/pov-summary`, and set the `ANTHROPIC_API_KEY` secret for it.
+
 ## Security model
 
 - **Row Level Security on every table.** The browser holds only the public anon key.

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Flame, Search, User as UserIcon } from 'lucide-react';
+import { ChevronDown, ChevronUp, Flame, Search } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { castVote, fetchCategories, fetchFeed, fetchHighlights, fetchPoll, trackView } from '../lib/data';
@@ -6,8 +6,11 @@ import { track } from '../lib/track';
 import { friendlyError, votesLabel } from '../lib/util';
 import { brand } from '../brand';
 import { FeedCard } from '../components/FeedCard';
+import { PovSheet } from '../components/PovSheet';
 import { ShareSheet } from '../components/ShareSheet';
+import { setLike, setSaved } from '../lib/play';
 import { BrandMark, Shell } from '../components/Shell';
+import { NotificationBell, useUnreadCount } from '../components/NotificationBell';
 import { useAuth } from '../lib/auth';
 import type { Category, FeedSort, Highlights, Poll, PollBrief } from '../types';
 
@@ -19,7 +22,7 @@ function initialFilter(): Filter {
   const category = params.get('category');
   if (category) return { kind: 'category', slug: category };
   const sort = params.get('sort');
-  return { kind: 'sort', sort: sort === 'trending' || sort === 'popular' ? sort : 'latest' };
+  return { kind: 'sort', sort: sort === 'trending' || sort === 'popular' || sort === 'newest' || sort === 'discussed' ? sort : 'latest' };
 }
 
 const sortChips: { sort: FeedSort; label: string }[] = [
@@ -68,6 +71,8 @@ export function FeedPage() {
   const [pinMissing, setPinMissing] = useState(false);
   const [active, setActive] = useState(0);
   const [sharing, setSharing] = useState<Poll | null>(null);
+  const [explaining, setExplaining] = useState<Poll | null>(null);
+  const unread = useUnreadCount();
 
   const scroller = useRef<HTMLDivElement>(null);
   const pinnedId = useRef<string | null>(null);
@@ -184,7 +189,7 @@ export function FeedPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (sharing || (e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (sharing || explaining || (e.target as HTMLElement).closest('input, textarea, select')) return;
       if (e.key === 'ArrowDown' || e.key === 'j') {
         e.preventDefault();
         go(Math.min(active + 1, lastIndex));
@@ -195,12 +200,31 @@ export function FeedPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [active, go, lastIndex, sharing]);
+  }, [active, go, lastIndex, sharing, explaining]);
+
+  const patch = useCallback((id: string, change: Partial<Poll>) => {
+    setPolls((prev) => prev.map((p) => (p.id === id ? { ...p, ...change } : p)));
+  }, []);
 
   const vote = useCallback(async (poll: Poll, optionId: string) => {
     const updated = await castVote(poll.id, optionId);
     setPolls((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
   }, []);
+
+  const like = useCallback(
+    async (poll: Poll) => {
+      const r = await setLike(poll.id, !poll.liked);
+      patch(poll.id, { liked: r.liked, likeCount: r.likeCount });
+    },
+    [patch],
+  );
+
+  const save = useCallback(
+    async (poll: Poll) => {
+      patch(poll.id, { saved: await setSaved(poll.id, !poll.saved) });
+    },
+    [patch],
+  );
 
   const pick = (next: Filter) => {
     setFilter(next);
@@ -231,9 +255,7 @@ export function FeedPage() {
             <Link to="/explore" aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full bg-black/40 text-[#fff] backdrop-blur hover:bg-black/60">
               <Search size={20} />
             </Link>
-            <Link to="/profile" aria-label="Profile" className="grid h-11 w-11 place-items-center rounded-full bg-black/40 text-[#fff] backdrop-blur hover:bg-black/60">
-              <UserIcon size={20} />
-            </Link>
+            <NotificationBell unread={unread} className="grid h-11 w-11 place-items-center rounded-full bg-black/40 text-[#fff] backdrop-blur hover:bg-black/60" />
           </div>
         </div>
         <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 lg:flex-wrap lg:justify-center lg:overflow-visible lg:pt-5">
@@ -294,7 +316,17 @@ export function FeedPage() {
                   That question is no longer available. Here is what people are voting on now.
                 </p>
               )}
-              <FeedCard poll={poll} onVote={vote} onShare={setSharing} onNext={() => go(i + 1)} progress={{ index: i + 1, total: Math.max(total, polls.length) }} />
+              <FeedCard
+                poll={poll}
+                active={i === active}
+                onVote={vote}
+                onShare={setSharing}
+                onLike={like}
+                onSave={save}
+                onPov={setExplaining}
+                onNext={() => go(i + 1)}
+                progress={{ index: i + 1, total: Math.max(total, polls.length) }}
+              />
             </section>
           ))}
 
@@ -345,6 +377,13 @@ export function FeedPage() {
       )}
 
       {sharing && <ShareSheet poll={sharing} onClose={() => setSharing(null)} />}
+      {explaining && (
+        <PovSheet
+          poll={polls.find((p) => p.id === explaining.id) ?? explaining}
+          onClose={() => setExplaining(null)}
+          onSubmitted={(id) => setPolls((prev) => prev.map((p) => (p.id === id ? { ...p, hasPov: true, povCount: p.povCount + 1 } : p)))}
+        />
+      )}
     </Shell>
   );
 }

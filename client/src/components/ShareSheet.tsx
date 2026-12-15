@@ -37,17 +37,18 @@ export function ShareSheet({ poll, onClose }: { poll: Poll; onClose: () => void 
 
   async function shareNative() {
     if (!file) return;
-    log('native');
     try {
       await navigator.share({ files: [file], text: `${shareText(poll)}\n${url}` });
+      // Counted only once the share sheet reports success, not when it was merely opened.
+      log('native');
     } catch {
       /* the person closed the share sheet */
     }
   }
 
   async function copy() {
-    log('copy');
     if (await copyText(url)) {
+      log('copy');
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }

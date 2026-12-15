@@ -15,6 +15,7 @@ const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.ur
 const SUPABASE_STUB = `
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin;
   create schema auth;
   create table auth.users (
     id uuid primary key default gen_random_uuid(),
@@ -77,6 +78,7 @@ before(async () => {
   // Later migrations must not change any of the behaviour checked here.
   await db.exec(read('migrations/20261215000001_analytics.sql'));
   await db.exec(read('migrations/20261215000002_research.sql'));
+  await db.exec(read('migrations/20261216000001_public_features.sql'));
   await db.exec(read('seed.sql'));
   await db.exec(read('seed.sql')); // running twice must not duplicate anything
   for (const name of ['admin', 'asha', 'ravi', 'guest']) {

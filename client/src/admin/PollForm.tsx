@@ -2,9 +2,11 @@ import { Check, CheckCircle2, Clock, Copy, ExternalLink, ImagePlus, Plus, Send, 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getPoll, listCategories, resetVotes, savePoll, uploadPollImage } from '../lib/admin';
+import { captionsToText, emptyMedia, getPollMedia, savePollMedia, textToCaptions, type PollMedia } from '../lib/adminPlay';
 import { copyText } from '../lib/share';
 import { formatCount, formatDateTime, friendlyError, fromLocalInput, toLocalInput } from '../lib/util';
 import type { AdminCategory, AdminPoll, PollStatus } from '../types';
+import { PollMediaSection } from './PollMediaSection';
 import { ErrorNote, Loading, Toggle, ghost, input, label, pollLink, primary, small, whatsappLink } from './ui';
 
 interface Saved {
@@ -100,6 +102,8 @@ export function PollFormPage() {
   const [sponsored, setSponsored] = useState(false);
   const [sponsorName, setSponsorName] = useState('');
   const [showMore, setShowMore] = useState(false);
+  const [media, setMedia] = useState<PollMedia>(emptyMedia);
+  const [captionsText, setCaptionsText] = useState('');
   const [showSchedule, setShowSchedule] = useState(false);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -147,6 +151,8 @@ export function PollFormPage() {
     setSponsored(false);
     setSponsorName('');
     setShowMore(false);
+    setMedia(emptyMedia);
+    setCaptionsText('');
     setShowSchedule(false);
     setErrors({});
     setSaveError('');
@@ -158,8 +164,8 @@ export function PollFormPage() {
     setLoaded(false);
     setLoadError('');
     const sourceId = editId ?? duplicateFrom;
-    Promise.all([listCategories(), sourceId ? getPoll(sourceId) : Promise.resolve(null)])
-      .then(([cats, poll]) => {
+    Promise.all([listCategories(), sourceId ? getPoll(sourceId) : Promise.resolve(null), sourceId ? getPollMedia(sourceId) : Promise.resolve(emptyMedia)])
+      .then(([cats, poll, m]) => {
         if (!alive) return;
         setCategories(cats.filter((c) => c.isActive || c.id === poll?.categoryId));
         if (sourceId && !poll) {
@@ -169,6 +175,8 @@ export function PollFormPage() {
         if (poll) {
           setExisting(editId ? poll : null);
           fill(poll, !editId);
+          setMedia(m);
+          setCaptionsText(captionsToText(m.captions));
         } else {
           setExisting(null);
           reset();
@@ -225,6 +233,13 @@ export function PollFormPage() {
   async function save(target: PollStatus) {
     setSaveError('');
     if (!validate(target)) return;
+    let captions;
+    try {
+      captions = media.audioUrl ? textToCaptions(captionsText) : [];
+    } catch (err) {
+      setSaveError(friendlyError(err));
+      return;
+    }
     setBusy(target);
     try {
       const scheduledIso = target === 'scheduled' ? fromLocalInput(scheduleAt) : null;
@@ -241,6 +256,13 @@ export function PollFormPage() {
         sponsored,
         sponsorName: sponsorName.trim(),
       });
+      try {
+        await savePollMedia(result.id, { ...media, captions, sponsorNote: sponsored ? media.sponsorNote : '' });
+      } catch (err) {
+        // The poll itself is saved; say so plainly rather than losing it.
+        setSaveError('The poll was saved, but its story and media settings were not: ' + friendlyError(err) + ' Open the poll again to fix them.');
+        return;
+      }
       setSaved({ slug: result.slug, status: result.status, question: question.trim(), scheduledAt: scheduledIso });
     } catch (err) {
       setSaveError(friendlyError(err));
@@ -456,6 +478,8 @@ export function PollFormPage() {
             )}
           </div>
         )}
+
+        <PollMediaSection media={media} onChange={setMedia} captionsText={captionsText} onCaptionsText={setCaptionsText} sponsored={sponsored} locked={locked} />
 
         <div className="rounded-2xl border border-stone-200 bg-white">
           <button type="button" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} className="flex min-h-12 w-full items-center justify-between px-4 text-base font-semibold text-stone-800">

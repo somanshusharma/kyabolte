@@ -21,10 +21,145 @@ export interface Poll {
   sponsored: boolean;
   sponsorName: string | null;
   imageUrl: string | null;
+  /** Optional short looping video shown instead of the photo. */
+  videoUrl: string | null;
+  /** Optional 15–20 second audio story, with timed captions. */
+  audioUrl: string | null;
+  captions: Caption[];
+  /** Short background text shown under the question. */
+  contextText: string | null;
+  /** Campaign disclosure, shown only on sponsored polls. */
+  sponsorNote: string | null;
+  isElection: boolean;
+  allowVoteChange: boolean;
   totalVotes: number;
+  likeCount: number;
+  /** How many people explained their vote. The texts themselves are never sent to the browser. */
+  povCount: number;
+  liked: boolean;
+  saved: boolean;
+  hasPov: boolean;
   myVote: string | null;
   /** Null until the visitor votes or voting closes. */
   results: PollResults | null;
+}
+
+export interface Caption {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface PovSummary {
+  overview: string;
+  by_option: { option: string; reasons: string[] }[];
+  minority_views: string[];
+  disagreements: string[];
+  common_ground: string[];
+}
+
+export interface PovInsights {
+  povCount: number;
+  threshold: number;
+  canView: boolean;
+  myPov: string | null;
+  summary: PovSummary | null;
+  summaryPovCount: number | null;
+  generatedAt: string | null;
+  needsRefresh: boolean;
+}
+
+export type PredictionState = 'open' | 'locked' | 'resolved' | 'void';
+
+export interface Prediction {
+  id: string;
+  slug: string;
+  question: string;
+  details: string | null;
+  category: { slug: string; name: string } | null;
+  closesAt: string;
+  state: PredictionState;
+  points: number;
+  options: { id: string; text: string }[];
+  entries: number;
+  /** Null until you have predicted or entries have locked. */
+  counts: Record<string, number> | null;
+  myOptionId: string | null;
+  myPoints: number | null;
+  resolvedOptionId: string | null;
+  resolutionNote: string | null;
+  resolutionSource: string | null;
+  resolvedAt: string | null;
+}
+
+export interface MyPoints {
+  points: number;
+  pointsWeek: number;
+  pointsMonth: number;
+  correct: number;
+  resolved: number;
+  pending: number;
+  minResolved: number;
+  badges: string[];
+  challenges: { id: string; title: string; score: number; submittedAt: string; won: boolean }[];
+}
+
+export interface LeaderRow {
+  rank: number;
+  name: string;
+  points: number;
+  correct: number;
+  badges: string[];
+  isMe: boolean;
+}
+
+export interface Leaderboard {
+  period: 'week' | 'month' | 'all';
+  minResolved: number;
+  rows: LeaderRow[];
+  me: { rank: number; points: number; correct: number } | null;
+}
+
+export type ChallengeState = 'upcoming' | 'open' | 'closed' | 'results';
+
+export interface ChallengeQuestion {
+  id: string;
+  position: number;
+  question: string;
+  options: { id: string; text: string }[];
+  correctOptionId: string | null;
+  explanation: string | null;
+  myOptionId: string | null;
+}
+
+export interface Challenge {
+  id: string;
+  title: string;
+  intro: string | null;
+  opensAt: string;
+  closesAt: string;
+  state: ChallengeState;
+  eligibility: string | null;
+  scoringRules: string | null;
+  winnerMethod: string | null;
+  /** Only present once the admin has confirmed the prize. */
+  prize: { title: string | null; details: string | null; terms: string | null } | null;
+  winnersNote: string | null;
+  winners: { place: number; name: string; isMe: boolean }[] | null;
+  participants: number;
+  myScore: number | null;
+  mySubmittedAt: string | null;
+  questions: ChallengeQuestion[] | null;
+}
+
+export interface AppNotification {
+  id: string;
+  kind: 'prediction' | 'challenge' | 'leaderboard' | 'gift' | 'update';
+  title: string;
+  body: string | null;
+  link: string | null;
+  createdAt: string;
+  read: boolean;
 }
 
 export interface PollBrief {
@@ -54,7 +189,7 @@ export interface User {
   role: 'user' | 'admin';
 }
 
-export type FeedSort = 'latest' | 'trending' | 'popular';
+export type FeedSort = 'latest' | 'trending' | 'popular' | 'newest' | 'discussed';
 export type ShareSource = 'native' | 'whatsapp' | 'download' | 'copy';
 
 // ---- admin ----

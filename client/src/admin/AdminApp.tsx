@@ -15,6 +15,7 @@ import {
   Trophy,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -26,6 +27,7 @@ import { AudiencePage } from './AudiencePage';
 import { PovInsightsPage, PredictionsPage } from './EventInsightsPage';
 import { LivePollDetail, LivePollsList } from './LivePage';
 import { OverviewPage } from './OverviewPage';
+import { PlayAdminPage } from './PlayAdmin';
 import { PollFormPage } from './PollForm';
 import { RangeProvider } from './range';
 import { ClientDetailPage, ClientsPage, ProjectPage, StudioPage, SurveyBuilderPage } from './research/StudioPages';
@@ -140,6 +142,7 @@ const nav: { group: string; items: NavItem[] }[] = [
       { to: '/admin/audience', label: 'Audience Analytics', short: 'Audience', icon: Users },
       { to: '/admin/pov', label: 'POV Insights', short: 'POV', icon: MessageSquareQuote },
       { to: '/admin/predictions', label: 'Predictions & Leaderboard', short: 'Predictions', icon: Trophy },
+      { to: '/admin/challenge', label: 'Challenge & Notifications', short: 'Challenge', icon: Zap },
     ],
   },
   {
@@ -309,6 +312,7 @@ export default function AdminApp() {
           <Route path="audience" element={<AudiencePage />} />
           <Route path="pov" element={<PovInsightsPage />} />
           <Route path="predictions" element={<PredictionsPage />} />
+          <Route path="challenge" element={<PlayAdminPage />} />
           <Route path="create" element={<PollFormPage />} />
           <Route path="polls" element={withTabs(<ManagePolls />)} />
           <Route path="polls/:id/edit" element={<PollFormPage />} />
