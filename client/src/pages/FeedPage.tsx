@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Flame, Search, User as UserIcon } from 'lucide-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { castVote, fetchCategories, fetchFeed, fetchHighlights, fetchPoll, trackView } from '../lib/data';
+import { track } from '../lib/track';
 import { friendlyError, votesLabel } from '../lib/util';
 import { brand } from '../brand';
 import { FeedCard } from '../components/FeedCard';
@@ -71,6 +72,7 @@ export function FeedPage() {
   const scroller = useRef<HTMLDivElement>(null);
   const pinnedId = useRef<string | null>(null);
   const viewed = useRef(new Set<string>());
+  const lastActive = useRef(0);
   const request = useRef(0);
 
   const isDefault = filter.kind === 'sort' && filter.sort === 'latest';
@@ -164,7 +166,11 @@ export function FeedPage() {
       window.history.replaceState(window.history.state, '', `/p/${poll.slug}`);
       if (!viewed.current.has(poll.id)) {
         viewed.current.add(poll.id);
-        trackView(poll.id);
+        trackView(poll.id, !!poll.results);
+      }
+      if (active !== lastActive.current) {
+        track('poll_swiped', undefined, { direction: active > lastActive.current ? 'next' : 'previous' });
+        lastActive.current = active;
       }
     }
     if (active >= polls.length - 3) void loadMore();

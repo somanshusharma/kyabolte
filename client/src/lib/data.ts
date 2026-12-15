@@ -1,6 +1,7 @@
 import type { Category, FeedSort, Highlights, Poll, PollBrief, ShareSource } from '../types';
 import { buildResults } from './results';
 import { supabase } from './supabase';
+import { track } from './track';
 import { AppError, arrivedViaShare } from './util';
 
 /** The shape returned by the database's poll_json(). */
@@ -142,7 +143,11 @@ export async function castVote(pollId: string, optionId: string): Promise<Poll> 
     minVotes(),
   ]);
   if (error) throw error;
-  return toPoll(data as RawPoll, min);
+  const poll = toPoll(data as RawPoll, min);
+  // The database accepts this event only because the vote above is now stored.
+  track('vote_submitted', pollId, { option_id: optionId });
+  if (poll.results) track('results_viewed', pollId);
+  return poll;
 }
 
 export async function fetchCategories(): Promise<Category[]> {
@@ -170,9 +175,12 @@ export async function fetchHistory(): Promise<{ votedAt: string; poll: Poll }[]>
 }
 
 // Analytics must never break the product, so failures are ignored.
-export function trackView(pollId: string) {
+export function trackView(pollId: string, hasResults = false) {
   supabase.rpc('track_view', { p_poll_id: pollId }).then(() => {}, () => {});
+  track('poll_viewed', pollId);
+  if (hasResults) track('results_viewed', pollId);
 }
 export function trackShare(pollId: string, source: ShareSource) {
   supabase.rpc('track_share', { p_poll_id: pollId, p_source: source }).then(() => {}, () => {});
+  track('poll_shared', pollId, { channel: source });
 }

@@ -49,9 +49,9 @@ function Retry({ error, onRetry }: { error: string; onRetry: () => void }) {
 function Stat({ title, value, hint }: { title: string; value: number | string; hint?: string }) {
   return (
     <div className={card}>
-      <p className="text-sm font-semibold text-slate-500">{title}</p>
-      <p className="mt-1 text-3xl font-bold tabular-nums text-slate-900">{typeof value === 'number' ? formatCount(value) : value}</p>
-      {hint && <p className="mt-0.5 text-sm text-slate-500">{hint}</p>}
+      <p className="text-sm font-semibold text-stone-500">{title}</p>
+      <p className="mt-1 text-3xl font-bold tabular-nums text-cocoa">{typeof value === 'number' ? formatCount(value) : value}</p>
+      {hint && <p className="mt-0.5 text-sm text-stone-500">{hint}</p>}
     </div>
   );
 }
@@ -97,30 +97,30 @@ export function Dashboard() {
             <Stat title="Registered users" value={data.registeredUsers} />
           </div>
           {(data.scheduledPolls > 0 || data.draftPolls > 0) && (
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="mt-3 text-sm text-stone-600">
               {data.scheduledPolls > 0 && `${data.scheduledPolls} scheduled`}
               {data.scheduledPolls > 0 && data.draftPolls > 0 && ' · '}
               {data.draftPolls > 0 && `${data.draftPolls} in draft`}
               {' · '}
-              <Link to="/admin/polls" className="font-semibold text-blue-700">Manage</Link>
+              <Link to="/admin/polls" className="font-semibold text-teal-700">Manage</Link>
             </p>
           )}
 
-          <h2 className="mb-2 mt-7 text-lg font-bold text-slate-900">Recent poll performance</h2>
+          <h2 className="mb-2 mt-7 text-lg font-bold text-cocoa">Recent poll performance</h2>
           {data.recent.length === 0 ? (
-            <p className={`${card} text-base text-slate-600`}>No published polls yet. Create your first one above.</p>
+            <p className={`${card} text-base text-stone-600`}>No published polls yet. Create your first one above.</p>
           ) : (
             <ul className="space-y-2">
               {data.recent.map((p) => (
                 <li key={p.id}>
-                  <Link to={`/admin/polls/${p.id}/results`} className={`${card} flex items-center justify-between gap-4 hover:border-blue-400`}>
+                  <Link to={`/admin/polls/${p.id}/results`} className={`${card} flex items-center justify-between gap-4 hover:border-teal-400`}>
                     <span className="min-w-0">
-                      <span className="block text-base font-semibold leading-snug text-slate-900">{p.question}</span>
-                      {p.publishedAt && <span className="text-sm text-slate-500">{formatDateTime(p.publishedAt)}</span>}
+                      <span className="block text-base font-semibold leading-snug text-cocoa">{p.question}</span>
+                      {p.publishedAt && <span className="text-sm text-stone-500">{formatDateTime(p.publishedAt)}</span>}
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block text-xl font-bold tabular-nums text-slate-900">{formatCount(p.totalVotes)}</span>
-                      <span className="text-sm text-slate-500">{p.votes24h > 0 ? `+${formatCount(p.votes24h)} today` : 'votes'}</span>
+                      <span className="block text-xl font-bold tabular-nums text-cocoa">{formatCount(p.totalVotes)}</span>
+                      <span className="text-sm text-stone-500">{p.votes24h > 0 ? `+${formatCount(p.votes24h)} today` : 'votes'}</span>
                     </span>
                   </Link>
                 </li>
@@ -161,12 +161,12 @@ function PollCardRow({ poll, onChanged, onError }: { poll: AdminPoll; onChanged:
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={poll.status} scheduledAt={poll.scheduledAt} closesAt={poll.closesAt} />
-            <span className="text-sm font-medium text-slate-500">{poll.categoryName}</span>
+            <span className="text-sm font-medium text-stone-500">{poll.categoryName}</span>
             {poll.featured && <span className="text-sm font-semibold text-orange-600">Featured</span>}
-            {poll.sponsored && <span className="text-sm font-semibold text-slate-600">Sponsored</span>}
+            {poll.sponsored && <span className="text-sm font-semibold text-stone-600">Sponsored</span>}
           </div>
-          <p className="mt-1.5 text-base font-semibold leading-snug text-slate-900">{poll.question}</p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1.5 text-base font-semibold leading-snug text-cocoa">{poll.question}</p>
+          <p className="mt-1 text-sm text-stone-500">
             {shown === 'Scheduled' && poll.scheduledAt
               ? `Publishes ${formatDateTime(poll.scheduledAt)}`
               : poll.publishedAt
@@ -176,14 +176,14 @@ function PollCardRow({ poll, onChanged, onError }: { poll: AdminPoll; onChanged:
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-2xl font-bold tabular-nums text-slate-900">{formatCount(poll.totalVotes)}</p>
-          <p className="text-sm text-slate-500">{poll.totalVotes === 1 ? 'vote' : 'votes'}</p>
+          <p className="text-2xl font-bold tabular-nums text-cocoa">{formatCount(poll.totalVotes)}</p>
+          <p className="text-sm text-stone-500">{poll.totalVotes === 1 ? 'vote' : 'votes'}</p>
         </div>
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
         {poll.status !== 'published' && (
-          <button type="button" disabled={busy} onClick={() => run(() => setPollStatus(poll.id, 'published'))} className={`${small} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
+          <button type="button" disabled={busy} onClick={() => run(() => setPollStatus(poll.id, 'published'))} className={`${small} border-teal-700 bg-teal-700 text-white hover:bg-teal-800`}>
             {poll.status === 'archived' ? 'Restore & publish' : 'Publish now'}
           </button>
         )}
@@ -238,7 +238,7 @@ export function ManagePolls() {
             role="tab"
             aria-selected={filter === f}
             onClick={() => setFilter(f)}
-            className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === f ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
+            className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold ${filter === f ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700'}`}
           >
             {f}
           </button>
@@ -250,7 +250,7 @@ export function ManagePolls() {
       {!polls && !error && <Loading what="polls" />}
       {polls && shown.length === 0 && (
         <div className={`${card} text-center`}>
-          <p className="text-base text-slate-600">{polls.length === 0 ? 'No polls yet.' : `No ${filter.toLowerCase()} polls.`}</p>
+          <p className="text-base text-stone-600">{polls.length === 0 ? 'No polls yet.' : `No ${filter.toLowerCase()} polls.`}</p>
           <Link to="/admin/create" className={`${primary} mt-3`}><Plus size={20} /> Create Poll</Link>
         </div>
       )}
@@ -279,11 +279,11 @@ function Bars({ items }: { items: { label: string; value: number; sub: string }[
       {items.map((it, i) => (
         <div key={i}>
           <div className="flex items-baseline justify-between gap-3">
-            <span className="text-base font-medium text-slate-800">{it.label}</span>
-            <span className="shrink-0 text-base font-bold tabular-nums text-slate-900">{it.sub}</span>
+            <span className="text-base font-medium text-stone-800">{it.label}</span>
+            <span className="shrink-0 text-base font-bold tabular-nums text-cocoa">{it.sub}</span>
           </div>
-          <div className="mt-1 h-3 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-blue-600" style={{ width: `${it.value}%` }} />
+          <div className="mt-1 h-3 overflow-hidden rounded-full bg-stone-100">
+            <div className="h-full rounded-full bg-teal-700" style={{ width: `${it.value}%` }} />
           </div>
         </div>
       ))}
@@ -308,12 +308,12 @@ export function PollResults() {
 
   return (
     <div>
-      <Link to="/admin/polls" className="mb-3 hidden min-h-11 items-center text-sm font-semibold text-slate-600 md:inline-flex">← Manage Polls</Link>
+      <Link to="/admin/polls" className="mb-3 hidden min-h-11 items-center text-sm font-semibold text-stone-600 md:inline-flex">← Manage Polls</Link>
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={data.status} scheduledAt={data.scheduledAt} closesAt={data.closesAt} />
-        <span className="text-sm font-medium text-slate-500">{data.category}</span>
+        <span className="text-sm font-medium text-stone-500">{data.category}</span>
       </div>
-      <h1 className="mt-2 text-2xl font-bold leading-tight text-slate-900">{data.question}</h1>
+      <h1 className="mt-2 text-2xl font-bold leading-tight text-cocoa">{data.question}</h1>
       <div className="mt-3 flex flex-wrap gap-2">
         <Link to={`/admin/polls/${data.id}/edit`} className={small}><Pencil size={16} /> Edit</Link>
         {isPublic && <CopyLink slug={data.slug} />}
@@ -327,25 +327,25 @@ export function PollResults() {
       </div>
 
       <section className={`${card} mt-4`}>
-        <h2 className="mb-3 text-lg font-bold text-slate-900">Results</h2>
+        <h2 className="mb-3 text-lg font-bold text-cocoa">Results</h2>
         {data.totalVotes === 0 ? (
-          <p className="text-base text-slate-600">No votes yet.</p>
+          <p className="text-base text-stone-600">No votes yet.</p>
         ) : (
           <Bars items={data.options.map((o) => ({ label: o.text, value: o.pct, sub: `${o.pct}% · ${formatCount(o.votes)}` }))} />
         )}
       </section>
 
       <section className={`${card} mt-4`}>
-        <h2 className="text-lg font-bold text-slate-900">Votes per day</h2>
-        <p className="text-sm text-slate-500">Last 14 days, Indian time</p>
+        <h2 className="text-lg font-bold text-cocoa">Votes per day</h2>
+        <p className="text-sm text-stone-500">Last 14 days, Indian time</p>
         <div className="mt-4 flex h-28 items-end gap-1" role="img" aria-label={`Votes per day: ${data.activity.map((a) => `${day(a.day)} ${a.votes}`).join(', ')}`}>
           {data.activity.map((a) => (
             <div key={a.day} className="flex h-full flex-1 flex-col justify-end" title={`${day(a.day)}: ${a.votes}`}>
-              <div className={`rounded-t ${a.votes ? 'bg-blue-600' : 'bg-slate-200'}`} style={{ height: a.votes ? `${Math.max(6, (a.votes / peak) * 100)}%` : '3px' }} />
+              <div className={`rounded-t ${a.votes ? 'bg-teal-700' : 'bg-stone-200'}`} style={{ height: a.votes ? `${Math.max(6, (a.votes / peak) * 100)}%` : '3px' }} />
             </div>
           ))}
         </div>
-        <div className="mt-1.5 flex justify-between text-sm text-slate-500">
+        <div className="mt-1.5 flex justify-between text-sm text-stone-500">
           <span>{day(data.activity[0].day)}</span>
           <span>Busiest day: {formatCount(peak === 1 && data.totalVotes === 0 ? 0 : peak)}</span>
           <span>Today</span>
@@ -353,26 +353,26 @@ export function PollResults() {
       </section>
 
       <section className={`${card} mt-4`}>
-        <h2 className="mb-2 text-lg font-bold text-slate-900">Sharing</h2>
+        <h2 className="mb-2 text-lg font-bold text-cocoa">Sharing</h2>
         {shareTotal === 0 ? (
-          <p className="text-base text-slate-600">No share taps recorded yet.</p>
+          <p className="text-base text-stone-600">No share taps recorded yet.</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-stone-100">
             {(Object.keys(shareNames) as (keyof typeof shareNames)[]).filter((k) => data.shares[k]).map((k) => (
               <li key={k} className="flex justify-between py-2 text-base">
-                <span className="text-slate-700">{shareNames[k]}</span>
-                <span className="font-bold tabular-nums text-slate-900">{formatCount(data.shares[k] ?? 0)}</span>
+                <span className="text-stone-700">{shareNames[k]}</span>
+                <span className="font-bold tabular-nums text-cocoa">{formatCount(data.shares[k] ?? 0)}</span>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-2 text-sm text-slate-500">{formatCount(data.votesViaShare)} of the votes came from people who arrived through a shared link.</p>
+        <p className="mt-2 text-sm text-stone-500">{formatCount(data.votesViaShare)} of the votes came from people who arrived through a shared link.</p>
       </section>
 
       {data.totalVotes > 0 && (
         <section className={`${card} mt-4 border-red-200`}>
-          <h2 className="text-lg font-bold text-slate-900">Reset votes</h2>
-          <p className="mt-1 text-sm text-slate-600">Deletes every vote on this poll so its question or options can be changed. This cannot be undone.</p>
+          <h2 className="text-lg font-bold text-cocoa">Reset votes</h2>
+          <p className="mt-1 text-sm text-stone-600">Deletes every vote on this poll so its question or options can be changed. This cannot be undone.</p>
           {actionError && <div className="mt-2"><ErrorNote>{actionError}</ErrorNote></div>}
           {confirmReset ? (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -418,10 +418,10 @@ export function Analytics() {
       {!o && !error && <Loading what="analytics" />}
       {o && (
         <>
-          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-            <p className="text-sm font-semibold text-blue-800">Weekly returning voters</p>
-            <p className="mt-1 text-4xl font-bold tabular-nums text-blue-900">{formatCount(o.weeklyReturningVoters)}</p>
-            <p className="mt-1 text-sm text-blue-800">
+          <div className="rounded-2xl border border-teal-200 bg-teal-50 p-4">
+            <p className="text-sm font-semibold text-teal-800">Weekly returning voters</p>
+            <p className="mt-1 text-4xl font-bold tabular-nums text-teal-900">{formatCount(o.weeklyReturningVoters)}</p>
+            <p className="mt-1 text-sm text-teal-800">
               voted this week and the week before, out of {formatCount(o.votersThisWeek)} {o.votersThisWeek === 1 ? 'voter' : 'voters'} this week
             </p>
           </div>
@@ -436,18 +436,18 @@ export function Analytics() {
         </>
       )}
 
-      <h2 className="mb-2 mt-7 text-lg font-bold text-slate-900">Polls by votes</h2>
+      <h2 className="mb-2 mt-7 text-lg font-bold text-cocoa">Polls by votes</h2>
       {!polls.data && !error && <Loading what="polls" />}
-      {polls.data && ranked.length === 0 && <p className={`${card} text-base text-slate-600`}>No published polls yet.</p>}
+      {polls.data && ranked.length === 0 && <p className={`${card} text-base text-stone-600`}>No published polls yet.</p>}
       <ul className="space-y-2">
         {ranked.map((p) => (
           <li key={p.id}>
-            <Link to={`/admin/polls/${p.id}/results`} className={`${card} flex items-center justify-between gap-4 hover:border-blue-400`}>
+            <Link to={`/admin/polls/${p.id}/results`} className={`${card} flex items-center justify-between gap-4 hover:border-teal-400`}>
               <span className="min-w-0">
-                <span className="block text-base font-semibold leading-snug text-slate-900">{p.question}</span>
-                <span className="text-sm text-slate-500">{p.categoryName}</span>
+                <span className="block text-base font-semibold leading-snug text-cocoa">{p.question}</span>
+                <span className="text-sm text-stone-500">{p.categoryName}</span>
               </span>
-              <span className="shrink-0 text-xl font-bold tabular-nums text-slate-900">{formatCount(p.totalVotes)}</span>
+              <span className="shrink-0 text-xl font-bold tabular-nums text-cocoa">{formatCount(p.totalVotes)}</span>
             </Link>
           </li>
         ))}
@@ -514,11 +514,11 @@ export function Categories() {
         <input required minLength={2} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder="New category name" aria-label="New category name" className={input} />
         <button type="submit" className={`${primary} shrink-0`}><Plus size={20} /> Add</button>
       </form>
-      <p className="mt-2 text-sm text-slate-500">Keep the list short. The number sets the order. Hidden categories keep their polls but leave the menu.</p>
+      <p className="mt-2 text-sm text-stone-500">Keep the list short. The number sets the order. Hidden categories keep their polls but leave the menu.</p>
       {actionError && <div className="mt-3"><ErrorNote>{actionError}</ErrorNote></div>}
       {error && <div className="mt-3"><Retry error={error} onRetry={reload} /></div>}
       {!data && !error && <Loading what="categories" />}
-      {data && data.length === 0 && <p className={`${card} mt-4 text-base text-slate-600`}>No categories yet. Add your first one above.</p>}
+      {data && data.length === 0 && <p className={`${card} mt-4 text-base text-stone-600`}>No categories yet. Add your first one above.</p>}
       <ul className="mt-4 space-y-3">
         {data?.map((c) => (
           <CategoryRow key={`${c.id}-${c.name}-${c.displayOrder}-${c.isActive}`} category={c} onSaved={() => { setActionError(''); reload(); }} onError={setActionError} />
@@ -533,7 +533,7 @@ export function Categories() {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={`${card} mt-4`}>
-      <h2 className="mb-3 text-lg font-bold text-slate-900">{title}</h2>
+      <h2 className="mb-3 text-lg font-bold text-cocoa">{title}</h2>
       {children}
     </section>
   );
@@ -582,12 +582,12 @@ function SiteBackground({ settings, onSaved }: { settings: Settings; onSaved: (n
 
   return (
     <div className="space-y-4">
-      <p className="text-base text-slate-700">
+      <p className="text-base text-stone-700">
         Add any photo to show behind the home page and the question feed. It sits under a soft wash of the page colour so questions stay easy to read.
       </p>
 
       <div
-        className="relative grid aspect-[16/9] place-items-center overflow-hidden rounded-2xl border border-slate-200 bg-[#FFF7EE] bg-cover bg-center"
+        className="relative grid aspect-[16/9] place-items-center overflow-hidden rounded-2xl border border-stone-200 bg-[#FFF7EE] bg-cover bg-center"
         style={url ? { backgroundImage: `linear-gradient(rgba(255,247,238,${wash}), rgba(255,247,238,${wash})), url("${url}")` } : undefined}
         role="img"
         aria-label={url ? 'Preview of the site background' : 'No background photo'}
@@ -597,9 +597,9 @@ function SiteBackground({ settings, onSaved }: { settings: Settings; onSaved: (n
           <p className="mt-2 rounded-xl border border-[#F0D9C6] px-3 py-2 text-sm font-medium">Chai</p>
           <p className="mt-1.5 rounded-xl border border-[#F0D9C6] px-3 py-2 text-sm font-medium">Coffee</p>
         </div>
-        {uploading && <div className="absolute inset-0 grid place-items-center bg-white/70 text-base font-semibold text-slate-800">Uploading…</div>}
+        {uploading && <div className="absolute inset-0 grid place-items-center bg-white/70 text-base font-semibold text-stone-800">Uploading…</div>}
       </div>
-      <p className="-mt-2 text-sm text-slate-500">{url ? 'Preview of how questions sit on your photo.' : 'No photo yet: the site uses its plain cream background.'}</p>
+      <p className="-mt-2 text-sm text-stone-500">{url ? 'Preview of how questions sit on your photo.' : 'No photo yet: the site uses its plain cream background.'}</p>
 
       <div className="flex flex-wrap gap-2">
         <label className={`${ghost} cursor-pointer`}>
@@ -624,8 +624,8 @@ function SiteBackground({ settings, onSaved }: { settings: Settings; onSaved: (n
       {url && (
         <div>
           <label className={label} htmlFor="bg-opacity">How strongly the photo shows: {opacity}%</label>
-          <input id="bg-opacity" type="range" min={5} max={60} step={5} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="h-11 w-full accent-blue-600" />
-          <p className="text-sm text-slate-500">Lower keeps text clearest. Above 40% busy photos can make questions harder to read.</p>
+          <input id="bg-opacity" type="range" min={5} max={60} step={5} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} className="h-11 w-full accent-teal-700" />
+          <p className="text-sm text-stone-500">Lower keeps text clearest. Above 40% busy photos can make questions harder to read.</p>
         </div>
       )}
 
@@ -633,7 +633,7 @@ function SiteBackground({ settings, onSaved }: { settings: Settings; onSaved: (n
       <button type="button" disabled={!dirty || uploading || saving} onClick={() => void save()} className={primary}>
         {saved ? <><Check size={20} /> Saved</> : saving ? 'Saving…' : 'Save background'}
       </button>
-      <p className="text-sm text-slate-500">Use only photos you own or have permission to use. Visitors see the change the next time they open the site.</p>
+      <p className="text-sm text-stone-500">Use only photos you own or have permission to use. Visitors see the change the next time they open the site.</p>
     </div>
   );
 }
@@ -663,7 +663,7 @@ export function SettingsPage() {
       <div>
         <label className={label} htmlFor={key}>{title}</label>
         <input id={key} type="number" inputMode="numeric" min={1} required value={data[key]} onChange={(e) => setData({ ...data, [key]: Number(e.target.value) })} className={input} />
-        <p className="mt-1 text-sm text-slate-500">{hint}</p>
+        <p className="mt-1 text-sm text-stone-500">{hint}</p>
       </div>
     );
 
@@ -672,8 +672,8 @@ export function SettingsPage() {
       <PageTitle title="Settings" />
 
       <section className={card}>
-        <p className="text-sm font-semibold text-slate-500">Signed in as</p>
-        <p className="break-all text-base font-semibold text-slate-900">{user?.email}</p>
+        <p className="text-sm font-semibold text-stone-500">Signed in as</p>
+        <p className="break-all text-base font-semibold text-cocoa">{user?.email}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link to="/admin/categories" className={`${small} md:hidden`}>Manage categories</Link>
           <a href="/" target="_blank" rel="noopener noreferrer" className={small}><ExternalLink size={16} /> View site</a>
@@ -683,8 +683,8 @@ export function SettingsPage() {
 
       {!standalone && (
         <Section title="Use it like an app">
-          <p className="text-base text-slate-700">Add {brand.name} Admin to your phone's home screen so it opens full screen in one tap.</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-base text-slate-700">
+          <p className="text-base text-stone-700">Add {brand.name} Admin to your phone's home screen so it opens full screen in one tap.</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-base text-stone-700">
             <li><b>iPhone:</b> in Safari, tap Share, then "Add to Home Screen".</li>
             <li><b>Android:</b> in Chrome, tap the menu, then "Add to Home screen" or "Install app".</li>
           </ul>
@@ -712,8 +712,8 @@ export function SettingsPage() {
       </Section>
 
       <Section title="Connection">
-        <p className="text-base text-slate-700">Supabase project</p>
-        <p className="break-all font-mono text-sm text-slate-600">{supabaseHost}</p>
+        <p className="text-base text-stone-700">Supabase project</p>
+        <p className="break-all font-mono text-sm text-stone-600">{supabaseHost}</p>
       </Section>
     </div>
   );
