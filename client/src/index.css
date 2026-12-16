@@ -67,6 +67,70 @@
   font-size: 14px;
 }
 
+/* One feed slide: nothing inside can change the layout or paint of its neighbours. */
+.feed-slide {
+  contain: strict;
+}
+
+/* Voting turns the slide over. Both sides exist only while it turns, so a
+   resting slide has no 3D layers. Only transform and opacity animate. */
+.flip {
+  perspective: 1400px;
+}
+.flip-front,
+.flip-back {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  will-change: transform;
+  animation-duration: 0.52s;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+  animation-fill-mode: both;
+}
+.flip-front {
+  animation-name: flip-out;
+}
+.flip-back {
+  animation-name: flip-in;
+}
+@keyframes flip-out {
+  50% {
+    transform: rotateY(-90deg) scale(0.95);
+  }
+  to {
+    transform: rotateY(-180deg);
+  }
+}
+@keyframes flip-in {
+  from {
+    transform: rotateY(180deg);
+  }
+  50% {
+    transform: rotateY(90deg) scale(0.95);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+
+/* A prediction's panel settles into its "your call" state. */
+.turn-in {
+  animation: turn-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  transform-origin: center top;
+}
+@keyframes turn-in {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateX(-18deg);
+  }
+}
+
+/* Simulated results: striped, so they never look like real ones. */
+.bar-simulated {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.34) 0 6px, rgb(255 255 255 / 0.12) 6px 12px);
+}
+
 /* Result bars grow from the left; only transform and opacity animate. */
 .bar-fill {
   transform-origin: left center;

@@ -1,7 +1,7 @@
 import { Check, ImagePlus, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { listCategories, uploadPollImage } from '../lib/admin';
-import { resolvePrediction, savePrediction, voidPrediction, type AdminPrediction } from '../lib/adminPlay';
+import { resolvePrediction, savePrediction, setPredictionTest, voidPrediction, type AdminPrediction } from '../lib/adminPlay';
 import { FORMATS, defaultAnswer, describeAnswer, isChoiceFormat, scoringRule, starterConfig } from '../lib/predictFormats';
 import { friendlyError, fromLocalInput, toLocalInput } from '../lib/util';
 import type { ContentBlock, Prediction, PredictionAnswer, PredictionConfig, PredictionFormat, RevealCrowd } from '../types';
@@ -27,9 +27,11 @@ export type PredDraft = {
   revealCrowd: RevealCrowd;
   options: { id?: string; text: string; imageUrl?: string }[];
   hasEntries: boolean;
+  isTest: boolean;
 };
 
 export const blankPred = (): PredDraft => ({
+  isTest: false,
   question: '',
   details: '',
   categoryId: '',
@@ -45,7 +47,8 @@ export const blankPred = (): PredDraft => ({
   hasEntries: false,
 });
 
-export const draftFrom = (p: AdminPrediction): PredDraft => ({
+export const draftFrom = (p: AdminPrediction, isTest: boolean): PredDraft => ({
+  isTest,
   id: p.id,
   question: p.question,
   details: p.details,
@@ -243,8 +246,8 @@ export function PredictionEditor({ draft, onDone }: { draft: PredDraft; onDone: 
       return;
     }
     return act.run(
-      () =>
-        savePrediction({
+      async () => {
+        const { id } = await savePrediction({
           id: d.id,
           question: d.question.trim(),
           details: d.details.trim(),
@@ -259,7 +262,9 @@ export function PredictionEditor({ draft, onDone }: { draft: PredDraft; onDone: 
           confidenceEnabled: d.confidenceEnabled,
           revealCrowd: d.revealCrowd,
           options: choice ? d.options.map((o) => ({ id: o.id, text: o.text.trim(), imageUrl: o.imageUrl })) : [],
-        }),
+        });
+        if (d.isTest !== draft.isTest) await setPredictionTest(id, d.isTest);
+      },
       onDone,
     );
   };
@@ -294,6 +299,7 @@ export function PredictionEditor({ draft, onDone }: { draft: PredDraft; onDone: 
     resolutionNote: null,
     resolutionSource: null,
     resolvedAt: null,
+    isTest: d.isTest,
   };
   const previewKey = `${d.format}-${JSON.stringify(d.config)}`;
 
@@ -433,6 +439,12 @@ export function PredictionEditor({ draft, onDone }: { draft: PredDraft; onDone: 
               <p className="mt-1.5 text-sm text-stone-500">Nobody sees the crowd before making their own call, so it cannot sway their choice.</p>
             </div>
 
+            {d.hasEntries ? (
+              <p className="text-sm text-stone-500">{d.isTest ? 'Test content.' : 'Real content.'} That cannot change once people have predicted.</p>
+            ) : (
+              <Toggle checked={d.isTest} onChange={(isTest) => set({ isTest })} title="Test content" hint="Carries a Test label. Can be hidden, reset or deleted together with all other test content." />
+            )}
+
             <p className="text-sm text-stone-500">Free to play. No entry fee, stake or cash prize: points have no money value.</p>
             <ErrorNote>{act.error}</ErrorNote>
             <div className="flex flex-wrap gap-2">
@@ -451,7 +463,7 @@ export function PredictionEditor({ draft, onDone }: { draft: PredDraft; onDone: 
           </button>
           <div className={`${showPreview ? 'mt-3 block' : 'hidden'} xl:mt-0 xl:block`}>
             <SlidePreview note="Not saved yet. Entry counts and the crowd stay empty in the preview.">
-              <PredictionSlide key={previewKey} p={preview} onUpdate={() => {}} onRefresh={() => {}} onNext={() => {}} progress={{ index: 1, total: 1 }} />
+              <PredictionSlide key={previewKey} p={preview} onUpdate={() => {}} onRefresh={() => {}} onGo={() => {}} index={0} total={1} />
             </SlidePreview>
           </div>
         </div>

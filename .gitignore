@@ -6,3 +6,7 @@ dist
 .DS_Store
 supabase/.temp
 supabase/.branches
+
+# Demo voice clips are generated locally (supabase/demo/make-voice.ps1)
+client/public/demo-media
+supabase/demo/voice-scripts.json

@@ -8,7 +8,9 @@
     "build": "npm run build -w client",
     "preview": "npm run preview -w client",
     "typecheck": "npm run typecheck -w client",
-    "test": "tsx --test supabase/tests/*.test.ts client/test/*.test.ts"
+    "test": "tsx --test supabase/tests/*.test.ts client/test/*.test.ts",
+    "dev:api": "tsx supabase/dev/local-api.ts",
+    "dev:local": "npm run dev -w client -- --mode localdb --port 5174"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

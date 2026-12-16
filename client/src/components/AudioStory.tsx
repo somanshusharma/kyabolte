@@ -13,7 +13,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
  * play. It pauses when the poll scrolls away (`active` turns false), when
  * another story starts, or when the tab is hidden.
  */
-export function AudioStory({ pollId, src, captions, active }: { pollId: string; src: string; captions: Caption[]; active: boolean }) {
+export function AudioStory({ pollId, src, captions, active, small = false }: { pollId: string; src: string; captions: Caption[]; active: boolean; /** Smaller captions, for slides short of room. */ small?: boolean }) {
   const audio = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -58,15 +58,23 @@ export function AudioStory({ pollId, src, captions, active }: { pollId: string; 
     }
   }
 
-  const caption = captions.find((c) => time >= c.start && time < c.end)?.text;
+  // The line being spoken, or the last one during a pause. Before playing it previews the first line.
+  const caption = captions.filter((c) => time >= c.start).at(-1)?.text ?? captions[0]?.text;
   const pct = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
   const button = 'grid h-9 w-9 shrink-0 place-items-center rounded-full text-white hover:bg-white/15';
 
-  if (failed) return <p className="mt-3 text-xs text-white/75">The audio story could not be played on this device.</p>;
+  if (failed)
+    return (
+      <div className="mt-3">
+        <p className="flex h-11 items-center rounded-full bg-black/55 px-4 text-xs text-white/85">The audio could not be played on this device.</p>
+        {/* The words are still worth reading, and the slide keeps its height. */}
+        {captions.length > 0 && <p className={`flex items-center justify-center rounded-lg bg-black/55 px-3 text-center font-medium leading-snug ${small ? 'mt-1.5 min-h-[40px] py-1 text-xs' : 'mt-2 min-h-[50px] py-1.5 text-sm'}`}><span className="line-clamp-2">{caption}</span></p>}
+      </div>
+    );
 
   return (
     <div className="mt-3">
-      <div className="flex items-center gap-1 rounded-full bg-black/50 py-1 pl-1 pr-2 backdrop-blur">
+      <div className="flex h-11 items-center gap-1 rounded-full bg-black/55 pl-1 pr-2">
         <button type="button" onClick={toggle} aria-label={isPlaying ? 'Pause audio story' : 'Play audio story'} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-cocoa">
           {isPlaying ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" className="translate-x-px" />}
         </button>
@@ -101,14 +109,15 @@ export function AudioStory({ pollId, src, captions, active }: { pollId: string; 
         </button>
       </div>
       {showCaptions && caption && (
-        <p aria-live="polite" className="mt-2 rounded-lg bg-black/65 px-3 py-1.5 text-center text-sm font-medium leading-snug">
-          {caption}
+        // Two lines are always reserved, so captions never move the slide while they change.
+        <p aria-live={isPlaying ? 'polite' : 'off'} className={`flex items-center justify-center rounded-lg bg-black/65 px-3 text-center font-medium leading-snug ${small ? 'mt-1.5 min-h-[40px] py-1 text-xs' : 'mt-2 min-h-[50px] py-1.5 text-sm'}`}>
+          <span className="line-clamp-2">{caption}</span>
         </p>
       )}
       <audio
         ref={audio}
         src={src}
-        preload="metadata"
+        preload={active ? 'metadata' : 'none'}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}

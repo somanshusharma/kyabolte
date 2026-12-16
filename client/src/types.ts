@@ -18,6 +18,28 @@ export type ContentBlock =
   | { id: string; type: 'note'; enabled: boolean; text: string; tone: 'info' | 'warning' };
 export type BlockType = ContentBlock['type'];
 
+/** Blocks for the second side of a slide: everything above, plus content that only makes sense after voting. */
+export type RevealBlock =
+  | ContentBlock
+  | { id: string; type: 'explanation'; enabled: boolean; title: string | null; text: string }
+  | { id: string; type: 'why_matters'; enabled: boolean; text: string }
+  /** Written by the editor, and shown as such. Never presented as voters' words. */
+  | { id: string; type: 'perspectives'; enabled: boolean; title: string | null; items: { label: string; text: string }[] }
+  | { id: string; type: 'related'; enabled: boolean; title: string | null; items: { label: string; text: string | null; url: string | null }[] }
+  | { id: string; type: 'community'; enabled: boolean }
+  | { id: string; type: 'ai_insight'; enabled: boolean };
+
+/** What the server adds once a person has voted, or voting has closed. */
+export interface Reveal {
+  blocks: RevealBlock[];
+  /** Made-up numbers for testing, on test polls only. Never mixed with real votes. */
+  simulated: PollResults | null;
+  myPov: { text: string; isPublic: boolean } | null;
+  /** Reasons whose writers chose to show them to others. Unnamed. */
+  povs: { id: string; optionId: string; text: string }[];
+  insight: { summary: PovSummary; povCount: number; generatedAt: string | null } | null;
+}
+
 /** How a slide is drawn. 'auto' picks from the media: video full screen, photo on top, audio story, or a text poster. */
 export type SlideLayout = 'auto' | 'photo' | 'full' | 'poster' | 'audio';
 export type PollFormat = 'choice' | 'yes_no' | 'image_choice';
@@ -57,8 +79,12 @@ export interface Poll {
   saved: boolean;
   hasPov: boolean;
   myVote: string | null;
-  /** Null until the visitor votes or voting closes. */
+  /** Null until the visitor votes or voting closes. Real votes only. */
   results: PollResults | null;
+  /** The second side of the slide. Null until the visitor votes or voting closes. */
+  reveal: Reveal | null;
+  /** Test content, labelled as such wherever it appears. */
+  isTest: boolean;
 }
 
 export interface Caption {
@@ -164,6 +190,7 @@ export interface Prediction {
   resolutionNote: string | null;
   resolutionSource: string | null;
   resolvedAt: string | null;
+  isTest: boolean;
 }
 
 export interface MyPoints {
@@ -287,6 +314,7 @@ export interface AdminPoll {
   publishedAt: string | null;
   createdAt: string;
   totalVotes: number;
+  isTest: boolean;
 }
 
 export interface AdminCategory {

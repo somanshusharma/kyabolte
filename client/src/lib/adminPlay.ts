@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { AppError } from './util';
-import type { Caption, ContentBlock, Crowd, PollFormat, PredictionAnswer, PredictionConfig, PredictionFormat, RevealCrowd, SlideLayout } from '../types';
+import type { Caption, ContentBlock, Crowd, PollFormat, PredictionAnswer, PredictionConfig, PredictionFormat, RevealBlock, RevealCrowd, SlideLayout } from '../types';
+import { DEFAULT_REVEAL } from './data';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -44,6 +45,93 @@ export const savePollContent = (id: string, c: PollContent) =>
     p_poll_id: id,
     p: { content_blocks: c.blocks, layout: c.layout, poll_format: c.format, option_images: c.optionImages.map((u) => u || null) },
   });
+
+// ------------------------------------------------------- after-vote side
+
+/** The second side of a poll, and whether the poll is test content. */
+export interface PollReveal {
+  blocks: RevealBlock[];
+  isTest: boolean;
+  /** Made-up votes per option, in option order. Test polls only; null for none. */
+  simulated: number[] | null;
+}
+export const emptyReveal: PollReveal = { blocks: DEFAULT_REVEAL, isTest: false, simulated: null };
+
+export async function getPollReveal(id: string): Promise<PollReveal> {
+  const [{ data: poll, error }, { data: row, error: revealError }] = await Promise.all([
+    supabase.from('polls').select('is_test').eq('id', id).maybeSingle(),
+    supabase.from('poll_reveals').select('blocks, simulated_counts').eq('poll_id', id).maybeSingle(),
+  ]);
+  if (error) throw error;
+  if (revealError) throw revealError;
+  return { blocks: (row?.blocks as RevealBlock[] | undefined) ?? DEFAULT_REVEAL, isTest: !!poll?.is_test, simulated: (row?.simulated_counts as number[] | null | undefined) ?? null };
+}
+
+export const savePollReveal = (id: string, r: PollReveal) =>
+  rpc('admin_save_poll_reveal', { p_poll_id: id, p: { blocks: r.blocks, is_test: r.isTest, simulated_counts: r.isTest ? r.simulated : null } });
+
+// ---------------------------------------------------------- test content
+
+export interface TestPoll {
+  id: string;
+  slug: string;
+  question: string;
+  status: string;
+  format: PollFormat;
+  votes: number;
+  /** What this item tests, in plain words. */
+  uses: string[];
+}
+export interface TestPrediction {
+  id: string;
+  slug: string;
+  question: string;
+  status: string;
+  format: PredictionFormat;
+  entries: number;
+}
+export interface TestContent {
+  visible: boolean;
+  polls: TestPoll[];
+  predictions: TestPrediction[];
+  challenges: number;
+}
+
+export async function fetchTestContent(): Promise<TestContent> {
+  const d = await rpc<any>('admin_test_content');
+  return {
+    visible: !!d.visible,
+    polls: (d.polls ?? []).map((p: any) => ({
+      id: p.id,
+      slug: p.slug,
+      question: p.question,
+      status: p.status,
+      format: p.format,
+      votes: p.votes,
+      uses: [
+        p.video && 'Video',
+        p.image && (p.layout === 'full' ? 'Background image' : 'Image'),
+        p.audio && 'Audio',
+        p.read_more && 'Read more',
+        !p.video && !p.image && !p.audio && 'Text only',
+        p.reveal_blocks > 2 && 'Rich result side',
+        p.simulated && 'Simulated result',
+      ].filter(Boolean) as string[],
+    })),
+    predictions: (d.predictions ?? []).map((p: any) => ({ id: p.id, slug: p.slug, question: p.question, status: p.status, format: p.format, entries: p.entries })),
+    challenges: d.challenges ?? 0,
+  };
+}
+
+export const setFeedOrder = (kind: 'poll' | 'prediction', ids: string[]) => rpc('admin_set_feed_order', { p_kind: kind, p_ids: ids });
+export const clearTestActivity = () => rpc<{ votes: number; entries: number }>('admin_clear_test_activity');
+export const deleteTestContent = () => rpc<{ polls: number; predictions: number; challenges: number }>('admin_delete_test_content');
+export const setPredictionTest = (id: string, isTest: boolean) => rpc('admin_set_prediction_test', { p_prediction_id: id, p_is_test: isTest });
+export async function setTestVisible(visible: boolean) {
+  const { data, error } = await supabase.from('app_settings').update({ show_test_content: visible }).eq('id', true).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new AppError('The setting could not be saved.');
+}
 
 // ------------------------------------------------------------ media library
 
@@ -201,6 +289,8 @@ export interface AdminPov {
   option: string;
   text: string;
   status: 'visible' | 'hidden';
+  /** Its writer chose to show it to other voters, without a name. */
+  isPublic: boolean;
   createdAt: string;
 }
 export interface AdminPovList {
@@ -212,7 +302,7 @@ export interface AdminPovList {
 export async function listPovs(pollId: string): Promise<AdminPovList> {
   const d = await rpc<any>('admin_list_povs', { p_poll_id: pollId });
   return {
-    povs: (d.povs ?? []).map((v: any) => ({ id: v.id, option: v.option, text: v.text, status: v.status, createdAt: v.created_at })),
+    povs: (d.povs ?? []).map((v: any) => ({ id: v.id, option: v.option, text: v.text, status: v.status, isPublic: !!v.is_public, createdAt: v.created_at })),
     summary: d.summary ?? null,
     due: !!d.due,
   };

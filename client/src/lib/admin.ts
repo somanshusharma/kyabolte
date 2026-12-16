@@ -6,7 +6,7 @@ import { AppError } from './util';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const POLL_COLUMNS =
-  'id, slug, question, status, category_id, image_url, is_featured, is_sponsored, sponsor_name, scheduled_at, closes_at, published_at, created_at, total_votes, categories(name), poll_options(id, option_text, display_order)';
+  'id, slug, question, status, category_id, image_url, is_featured, is_sponsored, sponsor_name, scheduled_at, closes_at, published_at, created_at, total_votes, is_test, categories(name), poll_options(id, option_text, display_order)';
 
 function toAdminPoll(row: any): AdminPoll {
   return {
@@ -28,6 +28,7 @@ function toAdminPoll(row: any): AdminPoll {
     publishedAt: row.published_at,
     createdAt: row.created_at,
     totalVotes: row.total_votes,
+    isTest: !!row.is_test,
   };
 }
 

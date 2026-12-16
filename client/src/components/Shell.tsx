@@ -101,7 +101,7 @@ export function Shell({ children, aside, immersive = false }: { children: ReactN
 
       {aside && <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ink-600 px-5 py-6 xl:block">{aside}</aside>}
 
-      <nav className={`fixed inset-x-0 bottom-0 z-30 flex h-[60px] items-stretch border-t pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden ${immersive ? 'border-[#fff]/10 bg-black/70' : 'border-ink-600 bg-ink-900/95'}`}>
+      <nav className={`fixed inset-x-0 bottom-0 z-30 flex h-[60px] items-stretch border-t pb-[env(safe-area-inset-bottom)] lg:hidden ${immersive ? 'border-[#fff]/10 bg-[#140d0a]' : 'border-ink-600 bg-ink-900/95 backdrop-blur'}`}>
         {mobileNav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
