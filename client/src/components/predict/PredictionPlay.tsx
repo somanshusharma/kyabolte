@@ -51,6 +51,9 @@ export function PredictionPlay({ p, onUpdate, onRefresh }: { p: Prediction; onUp
   const [error, setError] = useState('');
 
   const problem = choice ? (optionId ? null : 'Pick an answer first.') : answerProblem(p, answer);
+  // The confirm step takes the place of the answers instead of appearing under
+  // them: on a slide, a panel that grows would push its own button off screen.
+  const asking = canPredict && confirming && !problem;
   const pendingText = choice ? describeAnswer(p, null, optionId) : describeAnswer(p, answer);
 
   async function submit() {
@@ -84,7 +87,7 @@ export function PredictionPlay({ p, onUpdate, onRefresh }: { p: Prediction; onUp
       </p>
 
       {/* Choice formats: the options are the input, and later the results. */}
-      {choice && (
+      {choice && !asking && (
         <div className={`mt-3 ${(p.format === 'winner' || p.format === 'yes_no') && p.options.length <= 3 ? `grid gap-2 ${p.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}` : 'flex flex-col gap-2'}`}>
           {p.options.map((o, i) => {
             const mine = p.myOptionId === o.id;
@@ -107,9 +110,9 @@ export function PredictionPlay({ p, onUpdate, onRefresh }: { p: Prediction; onUp
               >
                 {pcts && <span aria-hidden className="bar-fill absolute inset-y-0 left-0 bg-ink-700/70" style={{ width: `${pcts[i]}%` }} />}
                 {big ? (
-                  <span className="relative flex flex-col items-center gap-1">
+                  <span className="relative flex max-w-full flex-col items-center gap-1 text-center">
                     {o.imageUrl && <img src={o.imageUrl} alt="" className="h-12 w-12 rounded-full object-cover" loading="lazy" />}
-                    <span className="font-display text-lg font-extrabold leading-tight">{o.text}</span>
+                    <span className={`max-w-full break-words font-display font-extrabold leading-tight ${p.options.length === 3 ? 'text-[15px]' : 'text-lg'}`}>{o.text}</span>
                     {pcts && <span className="text-sm tabular-nums">{pcts[i]}%</span>}
                     {(mine || isRight) && (
                       <span className="flex items-center gap-1 text-[11px] font-bold">
@@ -141,7 +144,7 @@ export function PredictionPlay({ p, onUpdate, onRefresh }: { p: Prediction; onUp
       )}
 
       {/* Answer formats: an input while open, then your answer. */}
-      {!choice && canPredict && (
+      {!choice && canPredict && !asking && (
         <div className="mt-3">
           {(p.format === 'exact_number' || p.format === 'percentage') && (
             <NumberInput
@@ -162,7 +165,7 @@ export function PredictionPlay({ p, onUpdate, onRefresh }: { p: Prediction; onUp
         </div>
       )}
 
-      {canPredict && p.confidenceEnabled && (choice ? !!optionId : true) && (
+      {canPredict && p.confidenceEnabled && !asking && (
         <div className="mt-4">
           <ConfidenceMeter value={confidence} onChange={setConfidence} disabled={busy} />
         </div>
@@ -170,7 +173,7 @@ export function PredictionPlay({ p, onUpdate, onRefresh }: { p: Prediction; onUp
 
       {canPredict && (
         <div className="mt-4">
-          {confirming && !problem ? (
+          {asking ? (
             <div role="dialog" aria-label="Confirm prediction" className="animate-reveal rounded-2xl border border-brand-500 bg-white p-3.5">
               <p className="font-semibold">Lock in “{pendingText}”{confidence ? ` at ${confidence}% sure` : ''}?</p>
               <p className="mt-1 text-sm text-ink-300">You cannot change a prediction after you submit it.</p>
@@ -222,7 +225,7 @@ export function PredictionPlay({ p, onUpdate, onRefresh }: { p: Prediction; onUp
       )}
 
       {/* How others predicted: never before the prediction's own reveal rule allows it. */}
-      {pcts && <p className="mt-2 text-xs text-ink-300">How {formatCount(p.entries)} people predicted. This is not a forecast of the result.</p>}
+      {pcts && <p className="mt-2 text-xs text-ink-300">How {p.entries === 1 ? '1 person' : `${formatCount(p.entries)} people`} predicted. This is not a forecast of the result.</p>}
       {crowdText && (
         <p className="mt-3 rounded-2xl border border-ink-600 bg-white px-3.5 py-2.5 text-sm">
           <span className="font-semibold">How others predicted: </span>

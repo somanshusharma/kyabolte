@@ -1,5 +1,5 @@
 import { Check, EyeOff, Eye, Megaphone, Plus, RefreshCw, Sparkles, Trash2, Trophy, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listPolls } from '../lib/admin';
 import { crowdSummary, formatLabel, isChoiceFormat } from '../lib/predictFormats';
@@ -10,6 +10,7 @@ import {
   broadcast,
   deleteChallenge,
   deletePrediction,
+  fetchTestContent,
   listChallenges,
   listPovs,
   listPredictions,
@@ -53,7 +54,7 @@ export function PovModeration() {
   const [note, setNote] = useState('');
 
   return (
-    <Panel title="Moderate reasons" hint="Reasons are private. Voters only ever see the AI summary, never a single reason. Hidden reasons are left out of the summary.">
+    <Panel title="Moderate reasons" hint="A reason is private unless its writer chose to show it to other voters, without a name. Hidden reasons are never shown and are left out of the summary.">
       {polls.error && <Retry error={polls.error} onRetry={polls.reload} />}
       {polls.data && (
         <select value={pollId} onChange={(e) => setPollId(e.target.value)} className={input} aria-label="Poll">
@@ -110,7 +111,8 @@ export function PovModeration() {
                 <li key={v.id} className={`flex items-start gap-3 p-3 text-sm ${v.status === 'hidden' ? 'bg-stone-50 text-stone-500' : ''}`}>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-stone-500">
-                      Chose <b>{v.option}</b> · {formatDateTime(v.createdAt)} {v.status === 'hidden' && <Pill tone="red">Hidden</Pill>}
+                      Chose <b>{v.option}</b> · {formatDateTime(v.createdAt)} {v.status === 'hidden' && <Pill tone="red">Hidden</Pill>}{' '}
+                      {v.isPublic && v.status !== 'hidden' && <Pill tone="green">Shown to voters</Pill>}
                     </p>
                     <p className="mt-1 whitespace-pre-wrap break-words">{v.text}</p>
                   </div>
@@ -136,6 +138,7 @@ export function PovModeration() {
 
 export function PredictionManager() {
   const list = useLoad(() => listPredictions(), []);
+  const tests = useLoad(async () => new Set((await fetchTestContent()).predictions.map((p) => p.id)), []);
   const [search, setSearch] = useSearchParams();
   // "Prediction" in the create switcher links here with ?new=1.
   const [editing, setEditing] = useState<PredDraft | null>(() => (search.get('new') === '1' ? blankPred() : null));
@@ -144,9 +147,17 @@ export function PredictionManager() {
   const done = () => {
     setEditing(null);
     setResolving(null);
-    if (search.get('new')) setSearch({}, { replace: true });
+    if (search.get('new') || search.get('edit')) setSearch({}, { replace: true });
     list.reload();
+    tests.reload();
   };
+
+  // "Edit" on the Test content page links here with ?edit=<id>.
+  const wanted = search.get('edit');
+  useEffect(() => {
+    const p = wanted && list.data?.find((x) => x.id === wanted);
+    if (p && tests.data) setEditing(draftFrom(p, tests.data.has(p.id)));
+  }, [wanted, list.data, tests.data]);
 
   if (editing) return <PredictionEditor draft={editing} onDone={done} />;
 
@@ -171,7 +182,7 @@ export function PredictionManager() {
                   <div className="min-w-0">
                     <p className="font-semibold">{p.question}</p>
                     <p className="mt-0.5 text-sm text-stone-500">
-                      <Pill tone={tone}>{label}</Pill> {formatLabel(p.format)} · closes {formatDateTime(p.closesAt)} · {formatCount(p.entries)} entries · {p.points} pts
+                      <Pill tone={tone}>{label}</Pill> {tests.data?.has(p.id) && <Pill tone="amber">Test</Pill>} {formatLabel(p.format)} · closes {formatDateTime(p.closesAt)} · {formatCount(p.entries)} entries · {p.points} pts
                     </p>
                     {p.entries > 0 && isChoiceFormat(p.format) && (
                       <p className="mt-1 text-xs text-stone-500">
@@ -186,7 +197,8 @@ export function PredictionManager() {
                     {(p.status === 'draft' || p.status === 'open') && (
                       <button
                         type="button"
-                        onClick={() => setEditing(draftFrom(p))}
+                        disabled={!tests.data}
+                        onClick={() => setEditing(draftFrom(p, !!tests.data?.has(p.id)))}
                         className={small}
                       >
                         Edit

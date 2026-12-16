@@ -1,0 +1,412 @@
+{
+    "v08":  [
+                {
+                    "start":  0,
+                    "end":  3.96,
+                    "text":  "A ticket costs very different amounts in different cities."
+                },
+                {
+                    "start":  4.2,
+                    "end":  7.38,
+                    "text":  "Should film tickets cost the same everywhere?"
+                }
+            ],
+    "v18":  [
+                {
+                    "start":  0,
+                    "end":  2.78,
+                    "text":  "Many job posts hide the salary."
+                },
+                {
+                    "start":  3.03,
+                    "end":  5.55,
+                    "text":  "Should every job post show it?"
+                }
+            ],
+    "v22":  [
+                {
+                    "start":  0,
+                    "end":  3.31,
+                    "text":  "Sports build fitness and teamwork."
+                },
+                {
+                    "start":  3.56,
+                    "end":  7.2,
+                    "text":  "Should schools grade them like other subjects?"
+                }
+            ],
+    "v13":  [
+                {
+                    "start":  0,
+                    "end":  3.25,
+                    "text":  "Some couples share every password."
+                },
+                {
+                    "start":  3.5,
+                    "end":  6.41,
+                    "text":  "Others keep their phones private."
+                },
+                {
+                    "start":  6.66,
+                    "end":  9.67,
+                    "text":  "Should couples share passwords?"
+                }
+            ],
+    "v27":  [
+                {
+                    "start":  0,
+                    "end":  2.86,
+                    "text":  "Street food feeds millions every day."
+                },
+                {
+                    "start":  3.12,
+                    "end":  6.16,
+                    "text":  "Should vendors get licences more easily?"
+                }
+            ],
+    "v06":  [
+                {
+                    "start":  0,
+                    "end":  2.86,
+                    "text":  "Hosting the Olympics costs a lot."
+                },
+                {
+                    "start":  3.1,
+                    "end":  6.18,
+                    "text":  "It can also change a city for decades."
+                },
+                {
+                    "start":  6.43,
+                    "end":  9.03,
+                    "text":  "Should India host the Olympics?"
+                }
+            ],
+    "v14":  [
+                {
+                    "start":  0,
+                    "end":  2.7,
+                    "text":  "Yoga is about calm and balance."
+                },
+                {
+                    "start":  2.94,
+                    "end":  5.36,
+                    "text":  "But some want medals for it."
+                },
+                {
+                    "start":  5.62,
+                    "end":  8.32,
+                    "text":  "Should yoga be a competitive sport?"
+                }
+            ],
+    "v07":  [
+                {
+                    "start":  0,
+                    "end":  4.34,
+                    "text":  "Some countries limit how long teens can play online."
+                },
+                {
+                    "start":  4.59,
+                    "end":  6.96,
+                    "text":  "Should India do the same?"
+                }
+            ],
+    "v01":  [
+                {
+                    "start":  0,
+                    "end":  3.45,
+                    "text":  "Imagine your morning drive past a school."
+                },
+                {
+                    "start":  3.7,
+                    "end":  6.74,
+                    "text":  "Every vehicle is honking at once."
+                },
+                {
+                    "start":  6.98,
+                    "end":  10.44,
+                    "text":  "Should cities ban honking near schools?"
+                }
+            ],
+    "v15":  [
+                {
+                    "start":  0,
+                    "end":  3.48,
+                    "text":  "Loot boxes hide the chances of winning rare items."
+                },
+                {
+                    "start":  3.74,
+                    "end":  6.29,
+                    "text":  "Should stores show the real odds?"
+                }
+            ],
+    "v11":  [
+                {
+                    "start":  0,
+                    "end":  3.45,
+                    "text":  "School canteens sell chips and soft drinks."
+                },
+                {
+                    "start":  3.7,
+                    "end":  6.52,
+                    "text":  "Should they serve only healthy snacks?"
+                }
+            ],
+    "v23":  [
+                {
+                    "start":  0,
+                    "end":  3.22,
+                    "text":  "Athletes can get jobs through sports quota."
+                },
+                {
+                    "start":  3.46,
+                    "end":  6.07,
+                    "text":  "Should top esports players too?"
+                }
+            ],
+    "v24":  [
+                {
+                    "start":  0,
+                    "end":  2.72,
+                    "text":  "Streaming shows reach every home."
+                },
+                {
+                    "start":  2.96,
+                    "end":  5.69,
+                    "text":  "Should they carry clear age ratings?"
+                }
+            ],
+    "v10":  [
+                {
+                    "start":  0,
+                    "end":  3.62,
+                    "text":  "Some students take a year off before college."
+                },
+                {
+                    "start":  3.87,
+                    "end":  7.6,
+                    "text":  "They travel, work or learn something new."
+                },
+                {
+                    "start":  7.86,
+                    "end":  10.42,
+                    "text":  "Is a gap year a good idea?"
+                }
+            ],
+    "v17":  [
+                {
+                    "start":  0,
+                    "end":  3.34,
+                    "text":  "Many cities run short of water every summer."
+                },
+                {
+                    "start":  3.59,
+                    "end":  6.43,
+                    "text":  "Should every building collect rainwater?"
+                }
+            ],
+    "v25":  [
+                {
+                    "start":  0,
+                    "end":  3.98,
+                    "text":  "Some cities close roads to cars on Sundays."
+                },
+                {
+                    "start":  4.24,
+                    "end":  7.41,
+                    "text":  "People walk, cycle and play."
+                },
+                {
+                    "start":  7.66,
+                    "end":  9.92,
+                    "text":  "Should your city do it?"
+                }
+            ],
+    "v30":  [
+                {
+                    "start":  0,
+                    "end":  3.04,
+                    "text":  "Match fees are now equal in some boards."
+                },
+                {
+                    "start":  3.3,
+                    "end":  5.85,
+                    "text":  "Should prize money be equal too?"
+                }
+            ],
+    "v05":  [
+                {
+                    "start":  0,
+                    "end":  2.5,
+                    "text":  "You sent a message hours ago."
+                },
+                {
+                    "start":  2.74,
+                    "end":  6.08,
+                    "text":  "The blue ticks are there, but no reply."
+                },
+                {
+                    "start":  6.32,
+                    "end":  8.68,
+                    "text":  "Is texting back late rude?"
+                }
+            ],
+    "v16":  [
+                {
+                    "start":  0,
+                    "end":  3.04,
+                    "text":  "Award shows are judged by juries."
+                },
+                {
+                    "start":  3.3,
+                    "end":  6,
+                    "text":  "Should the public get a vote too?"
+                }
+            ],
+    "v21":  [
+                {
+                    "start":  0,
+                    "end":  2.96,
+                    "text":  "Teenagers spend hours on their phones."
+                },
+                {
+                    "start":  3.2,
+                    "end":  5.52,
+                    "text":  "Should parents set limits?"
+                }
+            ],
+    "v04":  [
+                {
+                    "start":  0,
+                    "end":  3.56,
+                    "text":  "Picture an auto-rickshaw with no driver."
+                },
+                {
+                    "start":  3.82,
+                    "end":  6.75,
+                    "text":  "It picks you up and drops you home."
+                },
+                {
+                    "start":  7,
+                    "end":  9.02,
+                    "text":  "Would you trust it?"
+                }
+            ],
+    "v19":  [
+                {
+                    "start":  0,
+                    "end":  3.9,
+                    "text":  "Plastic spoons are used once and thrown away."
+                },
+                {
+                    "start":  4.16,
+                    "end":  6.1,
+                    "text":  "Should they be banned?"
+                }
+            ],
+    "v28":  [
+                {
+                    "start":  0,
+                    "end":  3.48,
+                    "text":  "AI can now make photos that look real."
+                },
+                {
+                    "start":  3.74,
+                    "end":  6.02,
+                    "text":  "Should they carry a label?"
+                }
+            ],
+    "v03":  [
+                {
+                    "start":  0,
+                    "end":  3.86,
+                    "text":  "You open a menu and see the calories next to every dish."
+                },
+                {
+                    "start":  4.11,
+                    "end":  6.82,
+                    "text":  "Helpful, or a mood killer?"
+                },
+                {
+                    "start":  7.08,
+                    "end":  10.22,
+                    "text":  "Should restaurants show calories on the menu?"
+                }
+            ],
+    "v29":  [
+                {
+                    "start":  0,
+                    "end":  3.12,
+                    "text":  "Wedding season brings many invitations."
+                },
+                {
+                    "start":  3.38,
+                    "end":  5.7,
+                    "text":  "Is it okay to skip one?"
+                }
+            ],
+    "v02":  [
+                {
+                    "start":  0,
+                    "end":  2.6,
+                    "text":  "Internships help students learn."
+                },
+                {
+                    "start":  2.84,
+                    "end":  5.49,
+                    "text":  "But many interns work for free."
+                },
+                {
+                    "start":  5.74,
+                    "end":  8.28,
+                    "text":  "Should interns always be paid?"
+                }
+            ],
+    "v12":  [
+                {
+                    "start":  0,
+                    "end":  3.3,
+                    "text":  "Young children are on social media every day."
+                },
+                {
+                    "start":  3.56,
+                    "end":  6.8,
+                    "text":  "Should apps check your age before you sign up?"
+                }
+            ],
+    "v09":  [
+                {
+                    "start":  0,
+                    "end":  2.77,
+                    "text":  "Summers are getting hotter every year."
+                },
+                {
+                    "start":  3.02,
+                    "end":  6.45,
+                    "text":  "Should offices start later in the hottest months?"
+                }
+            ],
+    "v20":  [
+                {
+                    "start":  0,
+                    "end":  2.98,
+                    "text":  "Phones slow down after a few years."
+                },
+                {
+                    "start":  3.24,
+                    "end":  6.39,
+                    "text":  "Should makers support them for at least five?"
+                }
+            ],
+    "v26":  [
+                {
+                    "start":  0,
+                    "end":  3.16,
+                    "text":  "Your phone pings with work messages at night."
+                },
+                {
+                    "start":  3.4,
+                    "end":  5.92,
+                    "text":  "Should there be a right to disconnect?"
+                }
+            ]
+}

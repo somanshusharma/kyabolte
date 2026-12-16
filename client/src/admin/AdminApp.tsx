@@ -35,6 +35,7 @@ import { RangeProvider } from './range';
 import { ClientDetailPage, ClientsPage, ProjectPage, StudioPage, SurveyBuilderPage } from './research/StudioPages';
 import { ReportPage, ReportsPage } from './research/ReportPages';
 import { Analytics, Categories, ManagePolls, PollResults, SettingsPage } from './screens';
+import { TestContentPage } from './TestContentPage';
 import { TrendingPage } from './TrendingPage';
 import { ErrorNote, ghost, input, label, primary } from './ui';
 
@@ -134,7 +135,7 @@ const nav: { group: string; items: NavItem[] }[] = [
     items: [
       { to: '/admin', label: 'Overview', short: 'Overview', icon: LayoutDashboard, end: true },
       { to: '/admin/live', label: 'Live Analytics', short: 'Live', icon: Radio },
-      { to: '/admin/polls', label: 'Poll Manager', short: 'Polls', icon: ListChecks, match: ['/admin/polls', '/admin/create', '/admin/categories', '/admin/analytics'] },
+      { to: '/admin/polls', label: 'Poll Manager', short: 'Polls', icon: ListChecks, match: ['/admin/polls', '/admin/create', '/admin/categories', '/admin/analytics', '/admin/test-content'] },
       { to: '/admin/trending', label: 'Trending', short: 'Trending', icon: Flame },
       { to: '/admin/media', label: 'Media Library', short: 'Media', icon: Images },
     ],
@@ -202,6 +203,7 @@ function PollTabs() {
     { to: '/admin/create', label: 'Create poll' },
     { to: '/admin/categories', label: 'Categories' },
     { to: '/admin/analytics', label: 'Engagement summary' },
+    { to: '/admin/test-content', label: 'Test content' },
   ];
   return (
     <div className="no-scrollbar -mx-4 mb-4 flex gap-1 overflow-x-auto px-4 md:mx-0 md:px-0">
@@ -227,7 +229,7 @@ function Layout({ children }: { children: ReactNode }) {
   const inForm = pathname === '/admin/create' || pathname.endsWith('/edit');
   // Forms and lists read best narrow; dashboards use the width.
   // The poll form has a live preview beside it on wide screens, so it is not narrow.
-  const narrow = !inForm && ['/admin/polls', '/admin/categories', '/admin/analytics', '/admin/settings'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const narrow = !inForm && ['/admin/polls', '/admin/categories', '/admin/analytics', '/admin/test-content', '/admin/settings'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const mobile: NavItem[] = [allItems[0], allItems[1], allItems[2], { to: '/admin/create', label: 'Create Poll', short: 'Create', icon: PlusCircle }];
 
   useEffect(() => setMore(false), [pathname]);
@@ -324,6 +326,7 @@ export default function AdminApp() {
           <Route path="polls/:id/results" element={<PollResults />} />
           <Route path="categories" element={withTabs(<Categories />)} />
           <Route path="analytics" element={withTabs(<Analytics />)} />
+          <Route path="test-content" element={withTabs(<TestContentPage />)} />
           <Route path="studio" element={<StudioPage />} />
           <Route path="clients" element={<ClientsPage />} />
           <Route path="clients/:id" element={<ClientDetailPage />} />

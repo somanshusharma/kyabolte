@@ -1,4 +1,4 @@
-import type { Category, ContentBlock, FeedSort, Highlights, Poll, PollBrief, PollFormat, ShareSource, SlideLayout } from '../types';
+import type { Category, ContentBlock, FeedSort, Highlights, Poll, PollBrief, PollFormat, PovSummary, RevealBlock, ShareSource, SlideLayout } from '../types';
 import { buildResults } from './results';
 import { supabase } from './supabase';
 import { track } from './track';
@@ -35,7 +35,22 @@ export interface RawPoll {
   options: { id: string; text: string; image_url?: string | null }[];
   my_option_id: string | null;
   counts: Record<string, number> | null;
+  is_test?: boolean;
+  reveal?: {
+    blocks: RevealBlock[];
+    simulated: Record<string, number> | null;
+    my_pov: { text: string; is_public: boolean } | null;
+    povs: { id: string; option_id: string; text: string }[];
+    insight: { summary: PovSummary; pov_count: number; generated_at: string | null } | null;
+  } | null;
 }
+
+/** Shown after voting when a poll has no second side of its own. */
+/** What the second side shows until an admin sets it up. Empty blocks are left out. */
+export const DEFAULT_REVEAL: RevealBlock[] = [
+  { id: 'community', type: 'community', enabled: true },
+  { id: 'ai_insight', type: 'ai_insight', enabled: true },
+];
 
 export interface SiteSettings {
   minVotes: number;
@@ -114,6 +129,18 @@ export function toPoll(raw: RawPoll, min: number): Poll {
     hasPov: !!raw.my_pov,
     myVote: raw.my_option_id,
     results: raw.counts ? buildResults(options, raw.counts, raw.my_option_id, min) : null,
+    reveal: raw.counts
+      ? {
+          blocks: raw.reveal?.blocks ?? DEFAULT_REVEAL,
+          simulated: raw.reveal?.simulated ? buildResults(options, raw.reveal.simulated, raw.my_option_id, min) : null,
+          myPov: raw.reveal?.my_pov ? { text: raw.reveal.my_pov.text, isPublic: raw.reveal.my_pov.is_public } : null,
+          povs: (raw.reveal?.povs ?? []).map((v) => ({ id: v.id, optionId: v.option_id, text: v.text })),
+          insight: raw.reveal?.insight
+            ? { summary: raw.reveal.insight.summary, povCount: raw.reveal.insight.pov_count, generatedAt: raw.reveal.insight.generated_at }
+            : null,
+        }
+      : null,
+    isTest: !!raw.is_test,
   };
 }
 
@@ -152,7 +179,16 @@ export async function fetchPoll(slug: string): Promise<Poll | null> {
  * identity, so the one-vote-per-person rule is enforced by the database rather
  * than by a flag in the browser.
  */
-export async function ensureSession() {
+let starting: Promise<void> | null = null;
+export function ensureSession(): Promise<void> {
+  // Two quick first taps (a like and a vote, say) must share one guest identity.
+  starting ??= startSession().finally(() => {
+    starting = null;
+  });
+  return starting;
+}
+
+async function startSession() {
   const { data } = await supabase.auth.getSession();
   if (data.session) return;
   const { error } = await supabase.auth.signInAnonymously();

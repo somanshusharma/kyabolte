@@ -1,5 +1,5 @@
 import { Clock, Lock, Medal, Target, Trophy } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { fetchLeaderboard, fetchMyPoints, fetchPrediction, fetchPredictions, type PredictionFilter } from '../lib/play';
@@ -30,20 +30,50 @@ function Outcome({ p }: { p: Prediction }) {
   return <span className={`font-semibold ${o.good ? (p.state === 'resolved' ? 'text-teal-700' : 'text-brand-400') : 'text-ink-300'}`}>{o.text}</span>;
 }
 
+const PAGE_SIZE = 30;
+
 export function PredictListPage() {
   const { user, ready } = useAuth();
   const [filter, setFilter] = useState<PredictionFilter>('open');
   const [items, setItems] = useState<Prediction[] | null>(null);
   const [points, setPoints] = useState<MyPoints | null>(null);
   const [error, setError] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Goes up whenever the list restarts, so a late "Show more" answer is dropped.
+  const list = useRef(0);
+
+  async function showMore() {
+    if (!items) return;
+    const id = list.current;
+    setLoadingMore(true);
+    setError('');
+    try {
+      const next = await fetchPredictions(filter, PAGE_SIZE, items.length);
+      if (id !== list.current) return;
+      setItems([...items, ...next.filter((n) => !items.some((p) => p.id === n.id))]);
+      setHasMore(next.length === PAGE_SIZE);
+    } catch (err) {
+      if (id === list.current) setError(friendlyError(err));
+    } finally {
+      if (id === list.current) setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     if (!ready) return;
     let alive = true;
+    list.current += 1;
     setItems(null);
+    setHasMore(false);
+    setLoadingMore(false);
     setError('');
-    fetchPredictions(filter)
-      .then((r) => alive && setItems(r))
+    fetchPredictions(filter, PAGE_SIZE)
+      .then((r) => {
+        if (!alive) return;
+        setItems(r);
+        setHasMore(r.length === PAGE_SIZE);
+      })
       .catch((err) => alive && setError(friendlyError(err)));
     return () => {
       alive = false;
@@ -113,6 +143,11 @@ export function PredictListPage() {
             </li>
           ))}
         </ul>
+      )}
+      {items && hasMore && (
+        <button type="button" disabled={loadingMore} onClick={() => void showMore()} className="mt-4 w-full rounded-2xl bg-ink-700 px-4 py-3 text-sm font-semibold hover:bg-ink-600 disabled:opacity-60">
+          {loadingMore ? 'Loading…' : 'Show more'}
+        </button>
       )}
     </Page>
   );

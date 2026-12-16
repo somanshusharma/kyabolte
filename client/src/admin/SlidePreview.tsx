@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
  * it. The slide is "inert": nothing in it can be clicked, so a preview can
  * never cast a vote or submit a prediction.
  */
-export function SlidePreview({ children, note }: { children: ReactNode; note?: ReactNode }) {
+export function SlidePreview({ children, note, side, onSide }: { children: ReactNode; note?: ReactNode; side?: 'front' | 'back'; onSide?: (side: 'front' | 'back') => void }) {
   const [device, setDevice] = useState<'phone' | 'desktop'>('phone');
   const tab = (on: boolean) =>
     `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold ${on ? 'bg-stone-900 text-white' : 'text-stone-600 hover:bg-stone-100'}`;
@@ -23,6 +23,15 @@ export function SlidePreview({ children, note }: { children: ReactNode; note?: R
           </button>
         </div>
       </div>
+      {onSide && (
+        <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1" role="group" aria-label="Side shown">
+          {(['front', 'back'] as const).map((s) => (
+            <button key={s} type="button" aria-pressed={side === s} onClick={() => onSide(s)} className={`min-h-9 rounded-lg text-sm font-semibold ${side === s ? 'bg-white text-cocoa shadow-sm' : 'text-stone-600'}`}>
+              {s === 'front' ? 'Question' : 'After voting'}
+            </button>
+          ))}
+        </div>
+      )}
       <div className={`flex justify-center overflow-hidden rounded-xl ${device === 'desktop' ? 'bg-ink-900 px-6 py-5' : 'bg-stone-100 py-4'}`}>
         <div
           ref={(el) => el?.setAttribute('inert', '')}

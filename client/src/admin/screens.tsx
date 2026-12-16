@@ -22,7 +22,7 @@ import { copyText } from '../lib/share';
 import { supabaseHost } from '../lib/supabase';
 import { formatCount, formatDateTime, friendlyError } from '../lib/util';
 import type { AdminCategory, AdminPoll, Overview, PollAnalytics, Settings } from '../types';
-import { ErrorNote, Loading, PageTitle, StatusBadge, Toggle, card, displayStatus, ghost, input, label, pollLink, primary, small } from './ui';
+import { ErrorNote, Loading, PageTitle, Pill, StatusBadge, Toggle, card, displayStatus, ghost, input, label, pollLink, primary, small } from './ui';
 
 /** Loads data for a screen and exposes loading, error and reload. */
 function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
@@ -135,7 +135,7 @@ export function Dashboard() {
 
 // --------------------------------------------------------- Manage Polls
 
-const filters = ['All', 'Published', 'Scheduled', 'Draft', 'Closed', 'Archived'] as const;
+const filters = ['All', 'Published', 'Scheduled', 'Draft', 'Closed', 'Archived', 'Test'] as const;
 
 function PollCardRow({ poll, onChanged, onError }: { poll: AdminPoll; onChanged: () => void; onError: (message: string) => void }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -161,6 +161,7 @@ function PollCardRow({ poll, onChanged, onError }: { poll: AdminPoll; onChanged:
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={poll.status} scheduledAt={poll.scheduledAt} closesAt={poll.closesAt} />
+            {poll.isTest && <Pill tone="amber">Test</Pill>}
             <span className="text-sm font-medium text-stone-500">{poll.categoryName}</span>
             {poll.featured && <span className="text-sm font-semibold text-orange-600">Featured</span>}
             {poll.sponsored && <span className="text-sm font-semibold text-stone-600">Sponsored</span>}
@@ -223,7 +224,7 @@ export function ManagePolls() {
   const [filter, setFilter] = useState<(typeof filters)[number]>('All');
   const [actionError, setActionError] = useState('');
 
-  const shown = polls?.filter((p) => filter === 'All' || displayStatus(p).text === filter) ?? [];
+  const shown = polls?.filter((p) => filter === 'All' || (filter === 'Test' ? p.isTest : displayStatus(p).text === filter)) ?? [];
 
   return (
     <div>

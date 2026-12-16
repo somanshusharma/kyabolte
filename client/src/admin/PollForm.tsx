@@ -2,14 +2,15 @@ import { Check, CheckCircle2, Clock, Copy, ExternalLink, Eye, ImagePlus, Plus, S
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getPoll, listCategories, resetVotes, savePoll, uploadPollImage } from '../lib/admin';
-import { captionsToText, emptyContent, emptyMedia, getPollContent, getPollMedia, savePollContent, savePollMedia, textToCaptions, type PollMedia } from '../lib/adminPlay';
+import { captionsToText, emptyContent, emptyMedia, emptyReveal, getPollContent, getPollMedia, getPollReveal, savePollContent, savePollMedia, savePollReveal, textToCaptions, type PollMedia } from '../lib/adminPlay';
+import { buildResults } from '../lib/results';
 import { FeedCard, resolveLayout } from '../components/FeedCard';
 import { BlockEditor, blockProblems } from './BlockEditor';
 import { CreateSwitcher } from './CreateSwitcher';
 import { SlidePreview } from './SlidePreview';
 import { copyText } from '../lib/share';
 import { formatCount, formatDateTime, friendlyError, fromLocalInput, toLocalInput } from '../lib/util';
-import type { AdminCategory, AdminPoll, ContentBlock, Poll, PollFormat, PollStatus, SlideLayout } from '../types';
+import type { AdminCategory, AdminPoll, ContentBlock, Poll, PollFormat, PollStatus, RevealBlock, SlideLayout } from '../types';
 import { PollMediaSection } from './PollMediaSection';
 import { ErrorNote, Loading, Toggle, ghost, input, label, pollLink, primary, small, whatsappLink } from './ui';
 
@@ -125,6 +126,11 @@ export function PollFormPage() {
   const [blocks, setBlocks] = useState<ContentBlock[]>([]);
   const [layout, setLayout] = useState<SlideLayout>('auto');
   const [format, setFormat] = useState<PollFormat>('choice');
+  const [reveal, setReveal] = useState<RevealBlock[]>(emptyReveal.blocks);
+  const [isTest, setIsTest] = useState(false);
+  /** Made-up votes for a test poll, one per option, as typed. Empty means none. */
+  const [simulated, setSimulated] = useState<string[]>([]);
+  const [previewSide, setPreviewSide] = useState<'front' | 'back'>('front');
   const [optionUploading, setOptionUploading] = useState<number | null>(null);
   const [showPreview, setShowPreview] = useState(false);
 
@@ -179,6 +185,10 @@ export function PollFormPage() {
     setBlocks([]);
     setLayout('auto');
     setFormat('choice');
+    setReveal(emptyReveal.blocks);
+    setIsTest(false);
+    setSimulated([]);
+    setPreviewSide('front');
     setErrors({});
     setSaveError('');
     setSaved(null);
@@ -194,8 +204,9 @@ export function PollFormPage() {
       sourceId ? getPoll(sourceId) : Promise.resolve(null),
       sourceId ? getPollMedia(sourceId) : Promise.resolve(emptyMedia),
       sourceId ? getPollContent(sourceId) : Promise.resolve(emptyContent),
+      sourceId ? getPollReveal(sourceId) : Promise.resolve(emptyReveal),
     ])
-      .then(([cats, poll, m, content]) => {
+      .then(([cats, poll, m, content, after]) => {
         if (!alive) return;
         setCategories(cats.filter((c) => c.isActive || c.id === poll?.categoryId));
         if (sourceId && !poll) {
@@ -210,6 +221,9 @@ export function PollFormPage() {
           setBlocks(content.blocks);
           setLayout(content.layout);
           setFormat(content.format);
+          setReveal(after.blocks);
+          setIsTest(after.isTest);
+          setSimulated(after.simulated?.map(String) ?? []);
           setCaptionsText(captionsToText(m.captions));
         } else {
           setExisting(null);
@@ -261,6 +275,12 @@ export function PollFormPage() {
     }
   }
 
+  /** The made-up votes as numbers, or null when there are none or they are incomplete. */
+  function simulatedCounts(): number[] | null {
+    const list = options.map((_, i) => (simulated[i] ?? '').trim());
+    return isTest && list.every((x) => /^\d{1,7}$/.test(x)) ? list.map(Number) : null;
+  }
+
   function validate(target: PollStatus): boolean {
     const e: Record<string, string> = {};
     const q = question.trim();
@@ -282,6 +302,9 @@ export function PollFormPage() {
     if (optionUploading !== null) e.options = 'An option picture is still uploading.';
     const problems = blockProblems(blocks);
     if (problems.length) e.blocks = problems.join(' ');
+    const after = blockProblems(reveal, 'After-vote side, ');
+    if (after.length) e.reveal = after.join(' ');
+    if (isTest && simulated.some((x) => x.trim()) && !simulatedCounts()) e.simulated = 'Write a whole number for every option, or leave them all empty.';
     if (uploading) e.image = 'The photo is still uploading. Wait a moment and try again.';
     setErrors(e);
     if (e.closes || e.image) setShowMore(true);
@@ -327,6 +350,12 @@ export function PollFormPage() {
         setSaveError('The poll was saved, but its slide settings (format, layout, blocks or option pictures) were not: ' + friendlyError(err) + ' Open the poll again to fix them.');
         return;
       }
+      try {
+        await savePollReveal(result.id, { blocks: reveal, isTest, simulated: simulatedCounts() });
+      } catch (err) {
+        setSaveError('The poll was saved, but its after-vote side was not: ' + friendlyError(err) + ' Open the poll again to fix it.');
+        return;
+      }
       setSaved({ slug: result.slug, status: result.status, question: question.trim(), scheduledAt: scheduledIso });
     } catch (err) {
       setSaveError(friendlyError(err));
@@ -365,6 +394,10 @@ export function PollFormPage() {
   /** The slide as it will look, with no votes: built from the form, never sent anywhere. */
   const previewPoll = (): Poll => {
     const cat = categories.find((c) => c.id === categoryId);
+    const list = options.map((o, i) => ({ id: `preview-${i}`, label: o.text.trim() || `Option ${i + 1}` }));
+    const counted = (n: number[]) => buildResults(list, Object.fromEntries(list.map((o, i) => [o.id, n[i] ?? 0])), 'preview-0', 1);
+    const made = simulatedCounts();
+    const back = previewSide === 'back';
     return {
       id: 'preview',
       slug: 'preview',
@@ -394,8 +427,11 @@ export function PollFormPage() {
       liked: false,
       saved: false,
       hasPov: false,
-      myVote: null,
-      results: null,
+      // The after-vote side is drawn as if the first option had been chosen, with no votes counted.
+      myVote: back ? 'preview-0' : null,
+      results: back ? counted([]) : null,
+      reveal: back ? { blocks: reveal, simulated: made && counted(made), myPov: null, povs: [], insight: null } : null,
+      isTest,
     };
   };
 
@@ -519,6 +555,7 @@ export function PollFormPage() {
                 {!locked && options.length > 2 && (
                   <button type="button" aria-label={`Remove option ${i + 1}`} onClick={() => {
                       setOptions((prev) => prev.filter((_, j) => j !== i));
+                      setSimulated((prev) => prev.filter((_, j) => j !== i));
                       clearError('options');
                     }} className={`${ghost} w-12 shrink-0 px-0`}>
                     <X size={20} />
@@ -610,6 +647,44 @@ export function PollFormPage() {
           )}
         </div>
 
+        <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
+          <BlockEditor side="back" blocks={reveal} onChange={(b) => {
+            setReveal(b);
+            setPreviewSide('back');
+            clearError('reveal');
+          }} />
+          {errors.reveal && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.reveal}</p>}
+        </div>
+
+        <div className="rounded-2xl border border-dashed border-stone-400 bg-white p-4">
+          {locked ? (
+            <p className="text-sm text-stone-600">
+              {isTest ? <b>This is test content.</b> : <b>This is real content.</b>} That cannot change while the poll has votes, so real and test votes never mix.
+            </p>
+          ) : (
+            <Toggle checked={isTest} onChange={setIsTest} title="Test content" hint="Carries a Test label on the site. Can be hidden, reset or deleted together with all other test content." />
+          )}
+          {isTest && (
+            <div className="mt-4">
+              <p className={label}>Simulated result (optional)</p>
+              <p className="-mt-1 mb-2 text-sm text-stone-500">Made-up votes to check how a full result looks. Always shown apart from real votes, with a “Simulated” label.</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {options.map((o, i) => (
+                  <label key={i} className="block text-sm text-stone-700">
+                    <span className="mb-1 block truncate">{o.text.trim() || `Option ${i + 1}`}</span>
+                    <input inputMode="numeric" className={input} value={simulated[i] ?? ''} placeholder="e.g. 120" onChange={(e) => {
+                      const next = options.map((_, j) => (j === i ? e.target.value : simulated[j] ?? ''));
+                      setSimulated(next);
+                      clearError('simulated');
+                    }} />
+                  </label>
+                ))}
+              </div>
+              {errors.simulated && <p className="mt-1.5 text-sm font-medium text-red-600">{errors.simulated}</p>}
+            </div>
+          )}
+        </div>
+
         {editId && (
           <div>
             <label className={label} htmlFor="status">Status</label>
@@ -682,17 +757,19 @@ export function PollFormPage() {
             <Eye size={18} /> {showPreview ? 'Hide preview' : 'Show preview'}
           </button>
           <div className={`${showPreview ? 'mt-3 block' : 'hidden'} xl:mt-0 xl:block`}>
-            <SlidePreview>
+            <SlidePreview side={previewSide} onSide={setPreviewSide}>
               <FeedCard
+                side={previewSide}
                 poll={previewPoll()}
-                active
+                stage="on"
                 onVote={async () => {}}
                 onShare={() => {}}
-                onNext={() => {}}
+                onGo={() => {}}
                 onLike={async () => {}}
                 onSave={async () => {}}
                 onPov={() => {}}
-                progress={{ index: 1, total: 1 }}
+                index={0}
+                total={1}
               />
             </SlidePreview>
           </div>

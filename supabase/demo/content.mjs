@@ -187,6 +187,14 @@ export const imageChoicePolls = [
   ['career', 'Pick a work schedule', ['9 to 5', 'Early bird', 'Night owl', 'Flexible']],
 ];
 
+// Extra polls for states the feed hides or marks.
+export const specialPolls = [
+  ['election', 'trending', 'Which demo party would you pick for the student council?', ['Party A', 'Party B', 'Party C', 'None of these']],
+  ['closed', 'food', 'Which demo snack wins this closed poll?', ['Snack A', 'Snack B']],
+  ['scheduled', 'tech', 'Is this scheduled demo poll visible yet?', ['Yes', 'No']],
+  ['draft', 'career', 'Is this draft demo poll only visible to admins?', ['Yes', 'No']],
+];
+
 // ---------------------------------------------------------------- predictions
 
 const pairs = [
@@ -254,7 +262,12 @@ export const predChoice = [
   ['Which app category will grow fastest this year?', ['Finance', 'Health', 'Education', 'Shopping']],
 ].map(([question, options], i) => ({ category: pickCat(i), question, options }));
 
-const ranges = (lo, w, n, unit) => Array.from({ length: n }, (_, k) => (k === n - 1 ? `${lo + k * w} or more` : `${lo + k * w} to ${lo + (k + 1) * w - 1}`));
+const ranges = (lo, w, n) =>
+  Array.from({ length: n }, (_, k) => {
+    const from = lo + k * w;
+    if (k === n - 1) return `${from} or more`;
+    return w === 1 ? String(from) : `${from} to ${from + w - 1}`;
+  });
 export const predRangeChoice = [
   ['How many runs will India score in the next ODI?', 200, 50, 5, 'runs'], ['How many sixes will be hit in the next IPL match?', 0, 5, 5, 'sixes'],
   ['How many wickets will spinners take in the next Test?', 0, 4, 5, 'wickets'], ['How many goals in the next ISL weekend?', 0, 5, 4, 'goals'],
@@ -271,7 +284,7 @@ export const predRangeChoice = [
   ['How many hours will the city get sunshine tomorrow?', 0, 3, 4, 'hours'], ['How many corners in the derby?', 0, 4, 4, 'corners'],
   ['How many ducks in the next series?', 0, 2, 4, 'ducks'], ['How many runs in the powerplay?', 20, 15, 5, 'runs'],
   ['How many stalls at the food festival?', 50, 25, 4, 'stalls'], ['How many teams will qualify from your group?', 1, 1, 3, 'teams'],
-].map(([question, lo, w, n, unit], i) => ({ category: i % 3 === 2 ? pickCat(i) : 'sports', question, unit, options: ranges(lo, w, n, unit) }));
+].map(([question, lo, w, n, unit], i) => ({ category: i % 3 === 2 ? pickCat(i) : 'sports', question, unit, options: ranges(lo, w, n) }));
 
 export const predCustom = [
   ['Which of these will happen in the next India match?', ['A century', 'A five-wicket haul', 'A run out', 'A stumping', 'A no-ball for overstepping']],
@@ -354,7 +367,7 @@ export const predScore = pairs.map(([a, b], i) => ({
   config: { team_a: a, team_b: b, max: i % 3 === 0 ? 10 : 20, outcome_share: [30, 20, 40, 50][i % 4] },
 }));
 
-const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+// days: how far ahead the last allowed date is, counted from the day the seed runs.
 export const predDate = [
   'When will the monsoon reach Kerala?', 'When will the new metro line open?', 'When will the big film release on OTT?',
   'When will the next phone launch event be?', 'When will the first snowfall hit Shimla?', 'When will the exam results be announced?',
@@ -366,7 +379,7 @@ export const predDate = [
   'When will the series finale stream?', 'When will the team announce its captain?', 'When will the first heatwave warning come?',
   'When will the new app version roll out?', 'When will the festival dates be confirmed?', 'When will the football league kick off?',
   'When will the chess championship start?', 'When will the city’s first e-bus depot open?', 'When will the next solar eclipse be visible from India?',
-].map((question, i) => ({ category: pickCat(i + 4), question, config: { min_date: day(1), max_date: day(120 + (i % 4) * 60), tolerance_days: [0, 3, 7, 14][i % 4] } }));
+].map((question, i) => ({ category: pickCat(i + 4), question, config: { days: 120 + (i % 4) * 60, tolerance_days: [0, 3, 7, 14][i % 4] } }));
 
 export const predRanking = [
   ['Rank these teams by final table position', ['Mumbai', 'Chennai', 'Kolkata', 'Bengaluru']],

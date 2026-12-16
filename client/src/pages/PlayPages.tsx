@@ -213,8 +213,9 @@ export function TermsPage() {
       </P>
       <H>Your reasons (POVs)</H>
       <P>
-        Reasons you write are private. We never show a single reason to other people. We show only an AI-written summary of many reasons, clearly
-        labelled. Do not include links, contact details or anything abusive. We may hide reasons that break these rules.
+        A reason you write is private unless you tick “Show my reason to other voters”. Then people who voted on that question can read it,
+        without your name. All reasons, private ones too, can count towards an AI-written summary of many reasons, which is clearly labelled. Do
+        not include links, contact details or anything abusive. We may hide reasons that break these rules.
       </P>
       <H>Predictions and points</H>
       <P>
@@ -260,8 +261,8 @@ export function PrivacyPage() {
       </P>
       <H>What others see</H>
       <P>
-        Others see only totals and percentages. Your reasons are never shown on their own. Leaderboards and winner lists show only your display
-        name or an automatic nickname, never your email.
+        Others see only totals and percentages of votes. A reason you write is shown to other voters only if you choose to share it, and never with
+        your name. Leaderboards and winner lists show only your display name or an automatic nickname, never your email.
       </P>
       <H>AI summaries</H>
       <P>

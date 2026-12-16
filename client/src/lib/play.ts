@@ -81,9 +81,10 @@ export async function fetchPovInsights(pollId: string): Promise<PovInsights> {
   return toInsights(await rpc<RawInsights>('get_pov_insights', { p_poll_id: pollId }));
 }
 
-export async function submitPov(pollId: string, text: string): Promise<PovInsights> {
+/** `isPublic`: the writer chose to show this reason to other voters, without a name. */
+export async function submitPov(pollId: string, text: string, isPublic = false): Promise<PovInsights> {
   await ensureSession();
-  const r = toInsights(await rpc<RawInsights>('submit_pov', { p_poll_id: pollId, p_body: text }));
+  const r = toInsights(await rpc<RawInsights>('submit_pov', { p_poll_id: pollId, p_body: text, p_public: isPublic }));
   track('pov_submitted', pollId);
   return r;
 }
@@ -144,6 +145,7 @@ export type RawPrediction = {
   resolution_note: string | null;
   resolution_source: string | null;
   resolved_at: string | null;
+  is_test?: boolean;
 };
 
 export const toPrediction = (r: RawPrediction): Prediction => ({
@@ -175,13 +177,15 @@ export const toPrediction = (r: RawPrediction): Prediction => ({
   resolutionNote: r.resolution_note,
   resolutionSource: r.resolution_source,
   resolvedAt: r.resolved_at,
+  isTest: !!r.is_test,
 });
 
 export type PredictionFilter = 'open' | 'locked' | 'resolved' | 'mine';
 
-export async function fetchPredictions(filter: PredictionFilter): Promise<Prediction[]> {
+/** One page of a list, 100 at most. */
+export async function fetchPredictions(filter: PredictionFilter, limit = 100, offset = 0, category: string | null = null): Promise<Prediction[]> {
   if (filter === 'mine' && !(await hasSession())) return [];
-  return (await rpc<RawPrediction[]>('get_predictions', { p_filter: filter })).map(toPrediction);
+  return (await rpc<RawPrediction[]>('get_predictions', { p_filter: filter, p_limit: limit, p_offset: offset, p_category: category })).map(toPrediction);
 }
 
 export async function fetchPrediction(slug: string): Promise<Prediction | null> {

@@ -19,6 +19,8 @@ export const MIGRATIONS = [
   'migrations/20261217000001_indexes_audit.sql',
   'migrations/20261218000001_content_formats.sql',
   'migrations/20261218000002_prediction_engine.sql',
+  'migrations/20261219000001_prediction_paging.sql',
+  'migrations/20261220000001_second_side.sql',
 ];
 
 const SUPABASE_STUB = `

@@ -138,7 +138,7 @@ All of these run through database functions that check every rule on the server;
 
 - **Feed** (`/`): one question per screen with snap scrolling. Each card can carry a 15–20 s audio story (never autoplays; pauses when off screen; one at a time; captions), a muted background video, context text, likes, saves, sharing and a **Why** button.
 - **Voting**: one vote per person per question, enforced by the database. Votes are final unless the poll allows changing your answer (changing removes your written reason).
-- **POVs (reasons)**: after voting, people can say why (10–500 characters, no links or contact details). Reasons are private. Voters see only an AI summary, labelled as AI-generated, made by the `pov-summary` Edge Function once a poll has at least `min_povs_for_summary` (default 20) visible reasons. Admins can hide reasons and re-run the summary under POV Insights.
+- **POVs (reasons)**: after voting, people can say why (10–500 characters, no links or contact details). A reason stays private unless its writer ticks "Show my reason to other voters"; then voters see it at once, without a name. Everyone who has voted may also see an AI summary, labelled as AI-generated, made by the `pov-summary` Edge Function once a poll has at least `min_povs_for_summary` (default 20) visible reasons. Admins can hide reasons and re-run the summary under POV Insights.
 - **Explore** (`/explore`): Trending, Most voted, Newest, Most discussed, topics, and search across questions, topics and predictions.
 - **Predictions** (`/predict`) and **Leaderboard** (`/leaderboard`): free predictions that lock at a deadline; an admin records the verified result with a note and source, and correct calls earn points. No money, stakes or fees. The leaderboard (week, month, all time) lists accounts with at least `leaderboard_min_resolved` (default 3) resolved predictions.
 - **Weekly challenge** (`/challenge`): exactly 20 questions, free, one submission. Prizes show only when an admin marks them confirmed. Admins announce winners after closing (Admin → Challenge & Notifications).
@@ -184,6 +184,28 @@ Before a public launch, check **Authentication > Rate Limits**. Supabase limits 
 | `npm run typecheck` | TypeScript check |
 
 `npm test` runs the real migration and seed files against an in-memory Postgres with Supabase's auth pieces stubbed. It checks the security rules, voting, scheduling and admin functions. It does not exercise Supabase Storage, `pg_cron` or the hosted Auth service.
+
+## Test content
+
+`supabase/test-content` holds 60 polls and 23 predictions, each made to test a different layout or interaction. Every item has `is_test = true`, shows a "Test" label on the site and starts with no votes. Pictures, clips and voice files are in `client/public/test-media` and are served by the site itself, so deploy the site before you show the content on another address.
+
+- **Manage it:** Admin > Poll Manager > Test content. There you can hide it all with one switch, reorder, edit, delete, clear test votes, or delete everything. Real content is never touched.
+- **Simulated results** are made-up numbers for checking the design. They are stored apart from votes, always labelled, and shown only after a tap on "Show simulated result".
+- **Change it:** edit `content.mjs`, run `node supabase/test-content/build.mjs`, then run `test-content.sql` in the SQL editor. Running it again restores the original set and removes the votes on it.
+- **Before launch:** switch off "Show test content on the site", or delete it.
+
+### Run everything locally
+
+`npm run dev:api` starts a throwaway backend with this content, and `npm run dev:local` starts the site on http://localhost:5174 against it. Nothing reaches the real project, and everything resets when you stop it. Sign in at `/admin` as `admin@local.test` with any password.
+
+## Demo content (older)
+
+`supabase/demo` holds labelled test content: 30 polls of each type, 30 predictions of each format and one quiz. Every question starts with "DEMO: " and has no votes.
+
+- **Add it:** run `supabase/demo/demo-seed.sql` in the Supabase SQL editor, once.
+- **Remove it before launch:** run `supabase/demo/remove-demo.sql`. It deletes only items whose question or title starts with "DEMO: ".
+- **Change it:** edit `content.mjs`, then run `node supabase/demo/build-demo.mjs`.
+- **Voice clips** are not in Git. On Windows, run `powershell -ExecutionPolicy Bypass -File supabase/demo/make-voice.ps1`. They play only while the site runs at `http://localhost:5173`.
 
 ## Brand
 

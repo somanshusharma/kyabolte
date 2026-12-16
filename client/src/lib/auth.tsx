@@ -77,7 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // "Ready" waits for the profile, so admin screens never flash the wrong state.
-  const profileLoaded = !userId || profile?.id === userId;
+  // A guest has no profile worth waiting for: their first vote must not make the page reload itself.
+  const profileLoaded = !userId || !!authUser?.is_anonymous || profile?.id === userId;
   const user = useMemo<User | null>(
     () =>
       authUser && profileLoaded

@@ -58,7 +58,7 @@ const MESSAGES: Record<string, string> = {
   INVALID_NAME: 'Use 2 to 40 characters, without links or contact details.',
   ADMIN_ACCOUNT: 'Admin accounts cannot be deleted from here.',
   // Admin: public features
-  INVALID_MEDIA: 'Image, audio and video links must start with https://.',
+  INVALID_MEDIA: 'Image, audio and video links must start with https://, or with / for a file on this site.',
   INVALID_CAPTIONS: 'Each caption needs a start, an end after it, and 1 to 200 characters of text (up to 80 captions).',
   TEXT_TOO_LONG: 'Keep the context under 400 characters and the campaign note under 200.',
   INVALID_DEADLINE: 'Pick a deadline in the future.',
@@ -86,6 +86,8 @@ const MESSAGES: Record<string, string> = {
   INVALID_RESULT: 'Enter the verified result in the shape this format needs.',
   INVALID_CONFIDENCE: 'Pick a confidence between 50% and 100%.',
   INVALID_REVEAL: 'Choose when people see how others predicted.',
+  INVALID_SIMULATION: 'Simulated results need one whole number, 0 or more, for every option.',
+  TEST_FLAG_LOCKED: 'This poll already has votes, so it cannot switch between test and real content. Reset its votes first.',
 };
 
 export function friendlyError(err: unknown): string {
