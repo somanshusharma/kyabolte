@@ -121,7 +121,7 @@ export function PovSheet({ poll, onClose, onChanged }: { poll: Poll; onClose: ()
               <input type="checkbox" checked={isPublic} onChange={(e) => setIsPublic(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-brand-500" />
               <span>
                 <span className="font-semibold">Show my reason to other voters</span>
-                <span className="block text-xs text-ink-300">Without your name. If you leave this off, it stays private and only counts towards a summary of many reasons.</span>
+                <span className="block text-xs text-ink-300">Without your name. After voting closes, anyone can see it. If you leave this off, it stays private and only counts towards a summary of many reasons.</span>
               </span>
             </label>
             {error && (
