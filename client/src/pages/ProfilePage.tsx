@@ -165,7 +165,7 @@ function Stats({ points, member }: { points: MyPoints; member: boolean }) {
       {points.badges.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2">
           {points.badges.map((b) => (
-            <span key={b} className="flex items-center gap-1.5 rounded-full bg-[#FFC83D] px-3 py-1 text-xs font-bold text-cocoa">
+            <span key={b} className="flex items-center gap-1.5 rounded-full bg-sun px-3 py-1 text-xs font-bold text-cocoa">
               <Award size={13} /> {b}
             </span>
           ))}

@@ -373,7 +373,7 @@ export function Feed({
       <div
         ref={scroller}
         data-feed
-        className="no-scrollbar h-full touch-pan-y snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-y-contain bg-cocoa text-[#fff] [overflow-anchor:none] lg:bg-transparent lg:text-cocoa"
+        className="no-scrollbar h-full touch-pan-y snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-y-contain bg-forest text-[#fff] [overflow-anchor:none] lg:bg-transparent lg:text-cocoa"
       >
         {loading && (
           <div className="grid h-full place-items-center px-6">
@@ -410,7 +410,7 @@ export function Feed({
               )}
               {Math.abs(i - passing) > WINDOW && Math.abs(i - active) > 1 ? (
                 // Far from the screen: an empty frame keeps the scroll position without the cost of the slide.
-                <div aria-hidden className={`h-full w-full lg:mx-auto lg:max-w-[440px] lg:rounded-[32px] ${slide.kind === 'poll' ? 'bg-cocoa' : 'bg-lagoon-deep'}`} />
+                <div aria-hidden className={`h-full w-full lg:mx-auto lg:max-w-[440px] lg:rounded-[32px] ${slide.kind === 'poll' ? 'bg-forest' : 'bg-lagoon-deep'}`} />
               ) : slide.kind === 'poll' ? (
                 <FeedCard poll={slide.poll} stage={stage(i)} onVote={vote} onShare={setSharing} onLike={like} onSave={save} onPov={explain} onGo={go} index={i} total={shownTotal} />
               ) : (

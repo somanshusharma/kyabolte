@@ -31,14 +31,14 @@ interface Props {
 
 /** Backdrop colour per category, used when a poll has no photo. Each is dark enough for white text. */
 const backdrop: Record<string, string> = {
-  sports: '#0F766E',
-  entertainment: '#B93C0B',
-  relationships: '#134E4A',
-  gaming: '#2A1A14',
-  tech: '#0F766E',
-  career: '#2A1A14',
-  food: '#B93C0B',
-  trending: '#9A3412',
+  sports: 'var(--color-forest)',
+  entertainment: 'var(--color-plum)',
+  relationships: 'var(--color-umber)',
+  gaming: 'var(--color-plum)',
+  tech: 'var(--color-midnight)',
+  career: 'var(--color-forest)',
+  food: 'var(--color-umber)',
+  trending: 'var(--color-forest)',
 };
 
 /**
@@ -84,7 +84,7 @@ export const FeedCard = memo(function FeedCard({ poll, onVote, onShare, onGo, on
   const hasVideo = !!poll.videoUrl && !videoFailed;
   const hasPhoto = !!poll.imageUrl && !imageFailed;
   const layout = resolveLayout({ ...poll, imageUrl: hasPhoto ? poll.imageUrl : null, videoUrl: hasVideo ? poll.videoUrl : null });
-  const background = layout === 'audio' ? 'var(--color-lagoon)' : layout === 'photo' ? 'var(--color-cocoa)' : (backdrop[poll.category] ?? '#2A1A14');
+  const background = layout === 'audio' ? 'var(--color-lagoon)' : layout === 'photo' ? 'var(--color-forest)' : (backdrop[poll.category] ?? 'var(--color-forest)');
 
   useEffect(() => {
     if (side) setFace(side);
@@ -136,14 +136,14 @@ export const FeedCard = memo(function FeedCard({ poll, onVote, onShare, onGo, on
   }
 
   const rail = 'flex flex-col items-center gap-1 text-[11px] font-semibold text-white';
-  const railButton = 'grid h-11 w-11 place-items-center rounded-full bg-black/45 text-white hover:bg-black/65 disabled:opacity-60';
+  const railButton = 'grid h-12 w-12 place-items-center rounded-full bg-forest-deep/75 text-white ring-1 ring-white/10 hover:bg-forest-deep disabled:opacity-60';
   const showBack = face !== 'front' && hasBack(poll);
   const turning = face === 'turning' && showBack;
 
   return (
     <article
       className={`relative h-full w-full overflow-hidden text-white lg:mx-auto lg:max-w-[440px] lg:rounded-[32px] ${turning ? 'flip' : ''}`}
-      style={{ backgroundColor: turning ? 'var(--color-cocoa)' : background }}
+      style={{ backgroundColor: turning ? 'var(--color-forest)' : background }}
       data-layout={layout}
       data-face={showBack ? face : 'front'}
     >
@@ -182,7 +182,7 @@ export const FeedCard = memo(function FeedCard({ poll, onVote, onShare, onGo, on
       )}
 
       <div className="absolute bottom-[84px] right-2.5 z-10 flex flex-col items-center gap-3 lg:bottom-8">
-        <span className="rounded-full bg-black/45 px-2 py-1 text-[11px] font-semibold tabular-nums text-white" aria-label={`Question ${index + 1} of ${total}`}>
+        <span className="rounded-full bg-forest-deep/75 px-2 py-1 text-[11px] font-semibold tabular-nums text-white" aria-label={`Question ${index + 1} of ${total}`}>
           {index + 1}/{total}
         </span>
         <span className={rail}>
@@ -256,7 +256,7 @@ function Front({
       ) : layout === 'photo' ? (
         <>
           <img src={poll.imageUrl!} alt="" decoding="async" onError={onImageError} className={`absolute inset-x-0 top-0 w-full object-cover ${tight ? 'h-[42%]' : 'h-[55%]'}`} />
-          <div aria-hidden className={`absolute inset-x-0 bg-gradient-to-b from-transparent to-cocoa ${tight ? 'top-[18%] h-[25%]' : 'top-[25%] h-[31%]'}`} />
+          <div aria-hidden className={`absolute inset-x-0 bg-gradient-to-b from-transparent to-forest ${tight ? 'top-[18%] h-[25%]' : 'top-[25%] h-[31%]'}`} />
         </>
       ) : layout === 'full' && photo ? (
         <img src={poll.imageUrl!} alt="" decoding="async" onError={onImageError} className="absolute inset-0 h-full w-full object-cover" />
@@ -274,22 +274,17 @@ function Front({
       <div ref={ref} className={`no-scrollbar relative flex h-full flex-col overflow-y-auto px-5 pb-[76px] pr-[72px] lg:pb-7 ${tight ? 'pt-[118px] lg:pt-5' : 'pt-[128px] lg:pt-8'}`}>
         <div className="mt-auto">
           <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-            {poll.categoryName && <span className="rounded-full bg-[#FFF7EE] px-3 py-1.5 text-cocoa">{poll.categoryName}</span>}
+            {poll.categoryName && <span className="rounded-full bg-cream px-3 py-1.5 text-cocoa">{poll.categoryName}</span>}
             {poll.isTest && <TestChip />}
-            {poll.featured && <span className="rounded-full bg-black/55 px-3 py-1.5 text-[#FFC83D]">Featured</span>}
-            {poll.sponsored && <span className="rounded-full bg-[#FFC83D] px-3 py-1.5 text-cocoa">Sponsored{poll.sponsorName ? ` · ${poll.sponsorName}` : ''}</span>}
+            {poll.featured && <span className="rounded-full bg-forest-deep/80 px-3 py-1.5 text-sun">Featured</span>}
+            {poll.sponsored && <span className="rounded-full bg-sun px-3 py-1.5 text-cocoa">Sponsored{poll.sponsorName ? ` · ${poll.sponsorName}` : ''}</span>}
           </div>
 
-          {layout === 'poster' ? (
-            <h2 className={`font-display font-extrabold tracking-tight text-cream ${tight ? 'mt-3 text-[24px] leading-[1.12]' : 'mt-4 text-[34px] leading-[1.06] sm:text-[40px]'}`}>
-              {poll.question}
-              {!tight && <span aria-hidden className="mt-3 block h-1.5 w-16 rounded-full bg-sun" />}
-            </h2>
-          ) : (
-            <h2 className={`stamp rounded-md font-display font-extrabold tracking-tight ${tight ? 'mt-3 px-3 py-2 text-[20px] leading-[1.15]' : 'mt-4 px-4 py-2.5 text-[26px] leading-[1.12] sm:text-[30px]'}`}>
-              {poll.question}
-            </h2>
-          )}
+          {/* Large white question with the yellow bar under it, on every layout. */}
+          <h2 className={`font-display font-extrabold tracking-tight text-white [text-shadow:0_2px_12px_rgb(0_0_0/0.35)] ${tight ? 'mt-3 text-[24px] leading-[1.12]' : 'mt-4 text-[32px] leading-[1.08] sm:text-[38px]'}`}>
+            {poll.question}
+          </h2>
+          <span aria-hidden className={`q-divider ${tight ? 'mt-2' : 'mt-3'}`} />
 
           <ContentBlocks blocks={poll.contentBlocks} legacyContext={poll.contextText} collapsed={level > 1} />
 

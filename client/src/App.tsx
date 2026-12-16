@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { applySiteBackground, fetchSiteSettings } from './lib/data';
 import { ExplorePage } from './pages/ExplorePage';
 import { FeedPage } from './pages/FeedPage';
@@ -37,10 +37,17 @@ function NotFound() {
   );
 }
 
+/** The admin panel and the research pages keep the light theme; everything else is green. */
+const lightTheme = (path: string) => /^\/(admin|r|reports|client)(\/|$)/.test(path);
+
 export function App() {
+  const { pathname } = useLocation();
   useEffect(() => {
     void fetchSiteSettings().then((s) => applySiteBackground(s.backgroundImageUrl, s.backgroundOpacity));
   }, []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('theme-green', !lightTheme(pathname));
+  }, [pathname]);
 
   return (
     <Routes>

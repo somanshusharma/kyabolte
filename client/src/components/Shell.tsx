@@ -9,14 +9,14 @@ export function BrandMark({ size = 'md', tone = 'dark', tagline = false }: { siz
   const box = size === 'lg' ? 'h-10 w-10 rounded-xl text-[22px]' : 'h-8 w-8 rounded-[10px] text-[18px]';
   return (
     <Link to="/" className="flex items-center gap-2.5" aria-label={`${brand.name} home`}>
-      <span className={`${box} relative grid place-items-center bg-brand-500 font-display font-extrabold leading-none text-cocoa`}>
+      <span className={`${box} relative grid place-items-center bg-gradient-to-br from-[#FF5A1F] to-[#FF9F1C] font-display font-extrabold leading-none text-[#0F1F1A]`}>
         K
-        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-teal-600 ring-2 ring-ink-900" />
+        <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#1DB954] ring-2 ring-forest" />
       </span>
       <span className="flex flex-col leading-none">
         <span className={`font-display font-bold tracking-tight ${tone === 'light' ? 'text-[#fff]' : 'text-cocoa'} ${size === 'lg' ? 'text-[22px]' : 'text-xl'}`}>
           {brand.wordmark[0]}
-          <span className={tone === 'light' ? 'text-[#FFC83D]' : 'text-brand-400'}>{brand.wordmark[1]}</span>
+          <span className={tone === 'light' ? 'text-sun' : 'text-brand-400'}>{brand.wordmark[1]}</span>
         </span>
         {tagline && <span className={`mt-1 text-[11px] font-medium italic ${tone === 'light' ? 'text-[#fff]/85' : 'text-ink-300'}`}>{brand.tagline}</span>}
       </span>
@@ -101,7 +101,7 @@ export function Shell({ children, aside, immersive = false }: { children: ReactN
 
       {aside && <aside className="hidden w-80 shrink-0 overflow-y-auto border-l border-ink-600 px-5 py-6 xl:block">{aside}</aside>}
 
-      <nav className={`fixed inset-x-0 bottom-0 z-30 flex h-[60px] items-stretch border-t pb-[env(safe-area-inset-bottom)] lg:hidden ${immersive ? 'border-[#fff]/10 bg-[#140d0a]' : 'border-ink-600 bg-ink-900/95 backdrop-blur'}`}>
+      <nav className={`fixed inset-x-0 bottom-0 z-30 flex h-[60px] items-stretch border-t pb-[env(safe-area-inset-bottom)] lg:hidden ${immersive ? 'border-[#fff]/10 bg-forest-deep' : 'border-ink-600 bg-ink-950/95 backdrop-blur'}`}>
         {mobileNav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}

@@ -71,7 +71,7 @@ export function FeedPage() {
   };
   const chip = (on: boolean) =>
     `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-      on ? 'bg-[#fff] text-cocoa lg:bg-cocoa lg:text-ink-900' : 'bg-black/55 text-[#fff] hover:bg-black/70 lg:bg-ink-700 lg:text-cocoa lg:hover:bg-ink-600'
+      on ? 'bg-cream text-cocoa' : 'bg-forest-deep/75 text-[#fff] hover:bg-forest-deep lg:bg-ink-700 lg:hover:bg-ink-600'
     }`;
 
   const aside = useMemo(
@@ -90,14 +90,14 @@ export function FeedPage() {
 
   return (
     <Shell aside={aside} immersive>
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/65 to-transparent pb-4 lg:from-ink-900 lg:via-ink-900/95">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-forest-deep/85 to-transparent pb-4 lg:from-ink-900 lg:via-ink-900/95">
         <div className="flex h-16 items-center [&>*]:pointer-events-auto justify-between px-4 pt-1 lg:hidden">
           <BrandMark tone="light" tagline />
           <div className="flex items-center gap-2">
-            <Link to="/explore" aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full bg-black/50 text-[#fff] hover:bg-black/70">
+            <Link to="/explore" aria-label="Search" className="grid h-11 w-11 place-items-center rounded-full bg-forest-deep/75 text-[#fff] hover:bg-forest-deep">
               <Search size={20} />
             </Link>
-            <NotificationBell unread={unread} className="grid h-11 w-11 place-items-center rounded-full bg-black/50 text-[#fff] hover:bg-black/70" />
+            <NotificationBell unread={unread} className="grid h-11 w-11 place-items-center rounded-full bg-forest-deep/75 text-[#fff] hover:bg-forest-deep" />
           </div>
         </div>
         <div className="no-scrollbar pointer-events-auto flex gap-2 overflow-x-auto overscroll-x-contain px-4 lg:flex-wrap lg:justify-center lg:overflow-visible lg:pt-5">

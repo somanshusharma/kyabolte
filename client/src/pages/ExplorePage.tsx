@@ -20,7 +20,7 @@ export function PollRow({ p, extra }: { p: Poll; extra?: React.ReactNode }) {
       <a href={`/p/${p.slug}`} className="block rounded-2xl border border-ink-600 bg-white px-4 py-3.5 transition-colors hover:border-brand-400">
         <p className="flex flex-wrap items-center gap-2 text-xs text-ink-300">
           {p.categoryName && <span className="font-semibold text-teal-700">{p.categoryName}</span>}
-          {p.sponsored && <span className="rounded-full bg-[#FFC83D] px-2 py-0.5 font-semibold text-cocoa">Sponsored</span>}
+          {p.sponsored && <span className="rounded-full bg-sun px-2 py-0.5 font-semibold text-cocoa">Sponsored</span>}
           {p.myVote && <span className="font-semibold text-brand-400">Voted</span>}
         </p>
         <p className="mt-1 font-medium leading-snug text-cocoa">{p.question}</p>
